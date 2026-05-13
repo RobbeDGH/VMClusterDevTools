@@ -221,13 +221,17 @@
                      Padding="6"/>
         </GroupBox>
 
-        <!-- Buttons -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
-            <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
-                    Background="#89b4fa" Foreground="#1e1e2e"/>
-            <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
-                    Background="#f38ba8" Foreground="#1e1e2e"/>
-        </StackPanel>
+        <!-- Bottom bar -->
+        <Grid Grid.Row="4" Margin="0,10,0,0">
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" HorizontalAlignment="Left"
+                       FontFamily="Cascadia Mono,Consolas" FontSize="12" Foreground="{StaticResource SubtextBrush}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
+                <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
+                        Background="#89b4fa" Foreground="#1e1e2e"/>
+                <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
+                        Background="#f38ba8" Foreground="#1e1e2e"/>
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

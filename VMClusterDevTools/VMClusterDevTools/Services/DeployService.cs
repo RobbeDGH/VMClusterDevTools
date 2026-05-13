@@ -8,11 +8,13 @@ public class DeployService
 {
     private readonly AppConfig _appConfig;
     private readonly Action<string> _log;
+    private readonly Action<string, string>? _setStatus;
 
-    public DeployService(AppConfig appConfig, Action<string> log)
+    public DeployService(AppConfig appConfig, Action<string> log, Action<string, string>? setStatus = null)
     {
         _appConfig = appConfig;
         _log = log;
+        _setStatus = setStatus;
     }
 
     // --- Validate ---
@@ -87,17 +89,24 @@ public class DeployService
 
     public async Task ExecuteAsync(IEnumerable<DeployAction> actions, IEnumerable<Agent> agents, CancellationToken ct = default)
     {
+        var enabledAgents = agents.Where(a => a.Enabled).ToList();
+        var totalAgents = enabledAgents.Count;
+
         foreach (var action in actions.Where(a => a.Enabled))
         {
             _log($"=== Action: {action.Name} ===");
+            var totalSteps = action.Steps.Count;
 
-            foreach (var agent in agents.Where(a => a.Enabled))
+            for (int ai = 0; ai < totalAgents; ai++)
             {
+                var agent = enabledAgents[ai];
                 _log($"--- Agent: {agent.Hostname} ---");
 
-                foreach (var step in action.Steps)
+                for (int si = 0; si < totalSteps; si++)
                 {
+                    var step = action.Steps[si];
                     ct.ThrowIfCancellationRequested();
+                    _setStatus?.Invoke($"Agent #{ai + 1}/{totalAgents}: {agent.Hostname}  |  Step #{si + 1}/{totalSteps}: {step.Name}", "#bac2de");
                     _log($"  Step: {step.Name}");
 
                     switch (step)

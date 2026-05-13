@@ -120,6 +120,19 @@ public partial class MainWindow : Window
         OutputLog.ScrollToEnd();
     }
 
+    private void SetStatus(string text, string color = "#bac2de")
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => SetStatus(text, color));
+            return;
+        }
+
+        StatusText.Text = text;
+        StatusText.Foreground = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+    }
+
     private void SetBusy(bool busy)
     {
         BtnExecute.IsEnabled = !busy;
@@ -159,20 +172,24 @@ public partial class MainWindow : Window
         if (_selectedCluster is null) { Log("No cluster selected."); return; }
 
         SetBusy(true);
+        SetStatus("Starting...");
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_appConfig, Log);
+        var service = new DeployService(_appConfig, Log, SetStatus);
 
         try
         {
             await Task.Run(() => service.ExecuteAsync(_appConfig.Actions, _selectedCluster.Agents, _cts.Token));
+            SetStatus("✔ Completed successfully", "#a6e3a1");
         }
         catch (OperationCanceledException)
         {
             Log("Execution cancelled.");
+            SetStatus("Cancelled", "#fab387");
         }
         catch (Exception ex)
         {
             Log($"Execution error: {ex.Message}");
+            SetStatus($"✘ Failed: {ex.Message}", "#f38ba8");
         }
         finally
         {
