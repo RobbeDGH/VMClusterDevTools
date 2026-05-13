@@ -9,7 +9,7 @@ namespace VMClusterDevTools;
 public partial class MainWindow : Window
 {
     private AppConfig _appConfig = new();
-    private ClusterConfig _config = new();
+    private Cluster? _selectedCluster;
     private CancellationTokenSource? _cts;
 
     private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
@@ -34,8 +34,8 @@ public partial class MainWindow : Window
         }
 
         ClusterSelector.ItemsSource = _appConfig.Clusters;
+        ActionList.ItemsSource = _appConfig.Actions;
 
-        // Select last used cluster, or the only one, or the first
         var lastCluster = ReadLastCluster();
         var toSelect = _appConfig.Clusters.FirstOrDefault(c => c.Name == lastCluster)
                        ?? _appConfig.Clusters.FirstOrDefault();
@@ -45,12 +45,11 @@ public partial class MainWindow : Window
 
     private void ClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ClusterSelector.SelectedItem is ClusterConfig selected)
+        if (ClusterSelector.SelectedItem is Cluster selected)
         {
-            _config = selected;
-            AgentList.ItemsSource = _config.Agents;
-            ActionList.ItemsSource = _config.Actions;
-            SaveLastCluster(_config.Name);
+            _selectedCluster = selected;
+            AgentList.ItemsSource = _selectedCluster.Agents;
+            SaveLastCluster(_selectedCluster.Name);
         }
     }
 
@@ -88,13 +87,15 @@ public partial class MainWindow : Window
 
     private async void BtnValidate_Click(object sender, RoutedEventArgs e)
     {
+        if (_selectedCluster is null) { Log("No cluster selected."); return; }
+
         SetBusy(true);
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_config, Log);
+        var service = new DeployService(_appConfig, Log);
 
         try
         {
-            await Task.Run(() => service.ValidateAsync(_cts.Token));
+            await Task.Run(() => service.ValidateAsync(_selectedCluster, _cts.Token));
         }
         catch (OperationCanceledException)
         {
@@ -112,13 +113,15 @@ public partial class MainWindow : Window
 
     private async void BtnExecute_Click(object sender, RoutedEventArgs e)
     {
+        if (_selectedCluster is null) { Log("No cluster selected."); return; }
+
         SetBusy(true);
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_config, Log);
+        var service = new DeployService(_appConfig, Log);
 
         try
         {
-            await Task.Run(() => service.ExecuteAsync(_config.Actions, _config.Agents, _cts.Token));
+            await Task.Run(() => service.ExecuteAsync(_appConfig.Actions, _selectedCluster.Agents, _cts.Token));
         }
         catch (OperationCanceledException)
         {

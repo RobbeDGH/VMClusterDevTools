@@ -6,26 +6,25 @@ namespace VMClusterDevTools.Services;
 
 public class DeployService
 {
-    private readonly ClusterConfig _config;
+    private readonly AppConfig _appConfig;
     private readonly Action<string> _log;
 
-    public DeployService(ClusterConfig config, Action<string> log)
+    public DeployService(AppConfig appConfig, Action<string> log)
     {
-        _config = config;
+        _appConfig = appConfig;
         _log = log;
     }
 
     // --- Validate ---
 
-    public async Task ValidateAsync(CancellationToken ct = default)
+    public async Task ValidateAsync(Cluster cluster, CancellationToken ct = default)
     {
         _log("=== Validating setup ===");
 
-        // Check PsExec
-        _log($"Checking PsExec at '{_config.PsExecPath}' ...");
+        _log($"Checking PsExec at '{_appConfig.PsExecPath}' ...");
         try
         {
-            var (exit, output) = await RunProcessAsync(_config.PsExecPath, "", ct);
+            var (exit, output) = await RunProcessAsync(_appConfig.PsExecPath, "", ct);
             _log(exit == 0 || output.Contains("PsExec", StringComparison.OrdinalIgnoreCase)
                 ? "  ✔ PsExec found."
                 : $"  ⚠ PsExec returned exit code {exit}.");
@@ -35,12 +34,10 @@ public class DeployService
             _log($"  ✘ PsExec not available: {ex.Message}");
         }
 
-        // Check agent connectivity & write access
-        foreach (var agent in _config.Agents.Where(a => a.Enabled))
+        foreach (var agent in cluster.Agents.Where(a => a.Enabled))
         {
             _log($"Checking agent '{agent.Hostname}' ...");
 
-            // UNC reachability
             var uncRoot = $@"\\{agent.Hostname}";
             try
             {
@@ -52,10 +49,10 @@ public class DeployService
                 _log($"  ✘ Cannot reach {uncRoot}: {ex.Message}");
             }
 
-            // Try write test for each file copy action destination
-            foreach (var action in _config.Actions.OfType<FileCopyAction>().Where(a => a.Enabled))
+            // Check write access for file copy steps across all actions
+            foreach (var step in _appConfig.Actions.Where(a => a.Enabled).SelectMany(a => a.Steps).OfType<FileCopyStep>())
             {
-                var dest = action.ResolvedDestination(agent);
+                var dest = step.ResolvedDestination(agent);
                 _log($"  Checking write access to '{dest}' ...");
                 try
                 {
@@ -71,11 +68,10 @@ public class DeployService
                 }
             }
 
-            // PsExec connectivity
             _log($"  Checking PsExec to {agent.Hostname} ...");
             try
             {
-                var (exit, _) = await RunProcessAsync(_config.PsExecPath, $@"\\{agent.Hostname} cmd /c echo OK", ct);
+                var (exit, _) = await RunProcessAsync(_appConfig.PsExecPath, $@"\\{agent.Hostname} cmd /c echo OK", ct);
                 _log(exit == 0 ? "    ✔ PsExec OK." : $"    ⚠ PsExec exit code {exit}.");
             }
             catch (Exception ex)
@@ -93,22 +89,29 @@ public class DeployService
     {
         foreach (var action in actions.Where(a => a.Enabled))
         {
+            _log($"=== Action: {action.Name} ===");
+
             foreach (var agent in agents.Where(a => a.Enabled))
             {
-                ct.ThrowIfCancellationRequested();
-                _log($"--- [{agent.Hostname}] {action.Name} ---");
+                _log($"--- Agent: {agent.Hostname} ---");
 
-                switch (action)
+                foreach (var step in action.Steps)
                 {
-                    case FileCopyAction fca:
-                        await ExecuteFileCopyAsync(fca, agent, ct);
-                        break;
-                    case TerminalCommandAction tca:
-                        await ExecuteCommandAsync(tca, agent, ct);
-                        break;
-                    default:
-                        _log($"  Unknown action type: {action.GetType().Name}");
-                        break;
+                    ct.ThrowIfCancellationRequested();
+                    _log($"  Step: {step.Name}");
+
+                    switch (step)
+                    {
+                        case FileCopyStep fcs:
+                            await ExecuteFileCopyAsync(fcs, agent, ct);
+                            break;
+                        case TerminalCommandStep tcs:
+                            await ExecuteCommandAsync(tcs, agent, ct);
+                            break;
+                        default:
+                            _log($"    Unknown step type: {step.GetType().Name}");
+                            break;
+                    }
                 }
             }
         }
@@ -116,24 +119,24 @@ public class DeployService
         _log("=== All actions completed ===");
     }
 
-    private async Task ExecuteFileCopyAsync(FileCopyAction action, Agent agent, CancellationToken ct)
+    private async Task ExecuteFileCopyAsync(FileCopyStep step, Agent agent, CancellationToken ct)
     {
-        var source = action.ResolvedSource(agent);
-        var dest = action.ResolvedDestination(agent);
+        var source = step.ResolvedSource(agent);
+        var dest = step.ResolvedDestination(agent);
 
         if (Directory.Exists(source))
         {
-            await CopyDirectoryAsync(source, dest, action.MaxRetries, action.RetryDelayMs, ct);
+            await CopyDirectoryAsync(source, dest, step.MaxRetries, step.RetryDelayMs, ct);
         }
         else if (File.Exists(source))
         {
             Directory.CreateDirectory(dest);
             var destFile = Path.Combine(dest, Path.GetFileName(source));
-            await CopyFileWithRetryAsync(source, destFile, action.MaxRetries, action.RetryDelayMs, ct);
+            await CopyFileWithRetryAsync(source, destFile, step.MaxRetries, step.RetryDelayMs, ct);
         }
         else
         {
-            _log($"  ✘ Source not found: {source}");
+            _log($"    ✘ Source not found: {source}");
         }
     }
 
@@ -179,9 +182,9 @@ public class DeployService
         }
     }
 
-    private async Task ExecuteCommandAsync(TerminalCommandAction action, Agent agent, CancellationToken ct)
+    private async Task ExecuteCommandAsync(TerminalCommandStep step, Agent agent, CancellationToken ct)
     {
-        var command = action.ResolvedCommand(agent, _config.PsExecPath);
+        var command = step.ResolvedCommand(agent, _appConfig.PsExecPath);
         _log($"  > {command}");
 
         // Split into exe + args, handling quoted exe paths
