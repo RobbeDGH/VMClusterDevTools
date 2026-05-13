@@ -46,8 +46,13 @@ public abstract class DeployAction
     /// <summary>
     /// Replace {agent} placeholder with the actual hostname.
     /// </summary>
-    protected static string Resolve(string template, Agent agent)
-        => template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
+    protected static string Resolve(string template, Agent agent, string? psExecPath = null)
+    {
+        var result = template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
+        if (psExecPath is not null)
+            result = result.Replace("{psexec}", psExecPath, StringComparison.OrdinalIgnoreCase);
+        return result;
+    }
 }
 
 public class FileCopyAction : DeployAction
@@ -70,10 +75,10 @@ public class FileCopyAction : DeployAction
 
 public class TerminalCommandAction : DeployAction
 {
-    /// <summary>Command template. Use {agent} for the hostname.</summary>
+    /// <summary>Command template. Use {agent} for the hostname, {psexec} for the PsExec path.</summary>
     public string Command { get; set; } = "";
 
-    public string ResolvedCommand(Agent agent) => Resolve(Command, agent);
+    public string ResolvedCommand(Agent agent, string? psExecPath = null) => Resolve(Command, agent, psExecPath);
 }
 
 /// <summary>

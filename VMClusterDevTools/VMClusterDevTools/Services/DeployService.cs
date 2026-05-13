@@ -181,13 +181,23 @@ public class DeployService
 
     private async Task ExecuteCommandAsync(TerminalCommandAction action, Agent agent, CancellationToken ct)
     {
-        var command = action.ResolvedCommand(agent);
+        var command = action.ResolvedCommand(agent, _config.PsExecPath);
         _log($"  > {command}");
 
-        // Split into exe + args (first token is the exe)
-        var parts = command.Split(' ', 2);
-        var exe = parts[0];
-        var args = parts.Length > 1 ? parts[1] : "";
+        // Split into exe + args, handling quoted exe paths
+        string exe, args;
+        if (command.StartsWith('"'))
+        {
+            var endQuote = command.IndexOf('"', 1);
+            exe = command[1..endQuote];
+            args = endQuote + 1 < command.Length ? command[(endQuote + 2)..] : "";
+        }
+        else
+        {
+            var parts = command.Split(' ', 2);
+            exe = parts[0];
+            args = parts.Length > 1 ? parts[1] : "";
+        }
 
         var (exitCode, output) = await RunProcessAsync(exe, args, ct);
         if (!string.IsNullOrWhiteSpace(output))
