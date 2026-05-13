@@ -4,11 +4,9 @@ using System.Text.Json.Serialization;
 
 namespace VMClusterDevTools.Models;
 
-public class ClusterConfig
+public class AppConfig
 {
-    public List<Agent> Agents { get; set; } = [];
-    public List<DeployAction> Actions { get; set; } = [];
-    public string PsExecPath { get; set; } = "psexec";
+    public List<ClusterConfig> Clusters { get; set; } = [];
 
     private static readonly JsonSerializerOptions s_jsonOptions = new()
     {
@@ -17,10 +15,10 @@ public class ClusterConfig
         PropertyNameCaseInsensitive = true,
     };
 
-    public static ClusterConfig Load(string path)
+    public static AppConfig Load(string path)
     {
         var json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<ClusterConfig>(json, s_jsonOptions) ?? new ClusterConfig();
+        return JsonSerializer.Deserialize<AppConfig>(json, s_jsonOptions) ?? new AppConfig();
     }
 
     public void Save(string path)
@@ -28,6 +26,16 @@ public class ClusterConfig
         var json = JsonSerializer.Serialize(this, s_jsonOptions);
         File.WriteAllText(path, json);
     }
+}
+
+public class ClusterConfig
+{
+    public string Name { get; set; } = "";
+    public List<Agent> Agents { get; set; } = [];
+    public List<DeployAction> Actions { get; set; } = [];
+    public string PsExecPath { get; set; } = "psexec";
+
+    public override string ToString() => Name;
 }
 
 public class Agent

@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 
@@ -7,10 +8,12 @@ namespace VMClusterDevTools;
 
 public partial class MainWindow : Window
 {
+    private AppConfig _appConfig = new();
     private ClusterConfig _config = new();
     private CancellationTokenSource? _cts;
 
     private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
+    private static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
 
     public MainWindow()
     {
@@ -22,16 +25,45 @@ public partial class MainWindow : Window
     {
         try
         {
-            _config = ClusterConfig.Load(ConfigPath);
+            _appConfig = AppConfig.Load(ConfigPath);
         }
         catch (Exception ex)
         {
             Log($"Failed to load config: {ex.Message}");
-            _config = new ClusterConfig();
+            _appConfig = new AppConfig();
         }
 
-        AgentList.ItemsSource = _config.Agents;
-        ActionList.ItemsSource = _config.Actions;
+        ClusterSelector.ItemsSource = _appConfig.Clusters;
+
+        // Select last used cluster, or the only one, or the first
+        var lastCluster = ReadLastCluster();
+        var toSelect = _appConfig.Clusters.FirstOrDefault(c => c.Name == lastCluster)
+                       ?? _appConfig.Clusters.FirstOrDefault();
+        if (toSelect is not null)
+            ClusterSelector.SelectedItem = toSelect;
+    }
+
+    private void ClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ClusterSelector.SelectedItem is ClusterConfig selected)
+        {
+            _config = selected;
+            AgentList.ItemsSource = _config.Agents;
+            ActionList.ItemsSource = _config.Actions;
+            SaveLastCluster(_config.Name);
+        }
+    }
+
+    private static string? ReadLastCluster()
+    {
+        try { return File.Exists(LastClusterPath) ? File.ReadAllText(LastClusterPath).Trim() : null; }
+        catch { return null; }
+    }
+
+    private static void SaveLastCluster(string name)
+    {
+        try { File.WriteAllText(LastClusterPath, name); }
+        catch { /* best effort */ }
     }
 
     private void Log(string message)
@@ -48,9 +80,10 @@ public partial class MainWindow : Window
 
     private void SetBusy(bool busy)
     {
-        BtnDeploy.IsEnabled = !busy;
+        BtnExecute.IsEnabled = !busy;
         BtnValidate.IsEnabled = !busy;
         BtnCancel.IsEnabled = busy;
+        ClusterSelector.IsEnabled = !busy;
     }
 
     private async void BtnValidate_Click(object sender, RoutedEventArgs e)
@@ -77,7 +110,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void BtnDeploy_Click(object sender, RoutedEventArgs e)
+    private async void BtnExecute_Click(object sender, RoutedEventArgs e)
     {
         SetBusy(true);
         _cts = new CancellationTokenSource();
@@ -89,11 +122,11 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
-            Log("Deploy cancelled.");
+            Log("Execution cancelled.");
         }
         catch (Exception ex)
         {
-            Log($"Deploy error: {ex.Message}");
+            Log($"Execution error: {ex.Message}");
         }
         finally
         {

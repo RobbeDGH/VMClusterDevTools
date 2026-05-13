@@ -10,12 +10,18 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!-- Cluster Selection -->
+        <GroupBox Grid.Row="0" Header="Cluster" Margin="0,0,0,8">
+            <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4"/>
+        </GroupBox>
+
         <!-- Agents -->
-        <GroupBox Grid.Row="0" Header="Agents" Margin="0,0,0,8">
+        <GroupBox Grid.Row="1" Header="Agents" Margin="0,0,0,8">
             <ItemsControl x:Name="AgentList">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -31,7 +37,7 @@
         </GroupBox>
 
         <!-- Actions -->
-        <GroupBox Grid.Row="1" Header="Actions" Margin="0,0,0,8">
+        <GroupBox Grid.Row="2" Header="Actions" Margin="0,0,0,8">
             <ItemsControl x:Name="ActionList">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -47,16 +53,16 @@
         </GroupBox>
 
         <!-- Output Log -->
-        <GroupBox Grid.Row="2" Header="Output">
+        <GroupBox Grid.Row="3" Header="Output">
             <TextBox x:Name="OutputLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
                      HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"
                      TextWrapping="Wrap" AcceptsReturn="True"/>
         </GroupBox>
 
         <!-- Buttons -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
             <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
-            <Button x:Name="BtnDeploy" Content="Deploy" Width="100" Margin="0,0,8,0" Click="BtnDeploy_Click"/>
+            <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"/>
             <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"/>
         </StackPanel>
     </Grid>
