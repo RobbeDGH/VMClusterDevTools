@@ -1,6 +1,8 @@
 ﻿using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 
@@ -15,10 +17,21 @@ public partial class MainWindow : Window
     private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
     private static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
 
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
+
     public MainWindow()
     {
         InitializeComponent();
+        EnableDarkTitleBar();
         LoadConfig();
+    }
+
+    private void EnableDarkTitleBar()
+    {
+        var hwnd = new WindowInteropHelper(this).EnsureHandle();
+        int value = 1;
+        DwmSetWindowAttribute(hwnd, 20, ref value, sizeof(int));
     }
 
     private void LoadConfig()
