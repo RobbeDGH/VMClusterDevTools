@@ -16,6 +16,7 @@ public partial class MainWindow : Window
 
     private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
     private static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
+    private static string LastActionsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-actions");
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
@@ -47,6 +48,15 @@ public partial class MainWindow : Window
         }
 
         ClusterSelector.ItemsSource = _appConfig.Clusters;
+
+        // Restore previously selected actions
+        var lastActions = ReadLastActions();
+        if (lastActions.Count > 0)
+        {
+            foreach (var action in _appConfig.Actions)
+                action.Enabled = lastActions.Contains(action.Name);
+        }
+
         ActionList.ItemsSource = _appConfig.Actions;
 
         var lastCluster = ReadLastCluster();
@@ -75,6 +85,26 @@ public partial class MainWindow : Window
     private static void SaveLastCluster(string name)
     {
         try { File.WriteAllText(LastClusterPath, name); }
+        catch { /* best effort */ }
+    }
+
+    private static HashSet<string> ReadLastActions()
+    {
+        try
+        {
+            if (!File.Exists(LastActionsPath)) return [];
+            return File.ReadAllLines(LastActionsPath).Where(l => !string.IsNullOrWhiteSpace(l)).ToHashSet();
+        }
+        catch { return []; }
+    }
+
+    private void SaveLastActions()
+    {
+        try
+        {
+            var enabled = _appConfig.Actions.Where(a => a.Enabled).Select(a => a.Name);
+            File.WriteAllLines(LastActionsPath, enabled);
+        }
         catch { /* best effort */ }
     }
 
@@ -129,6 +159,7 @@ public partial class MainWindow : Window
         if (_selectedCluster is null) { Log("No cluster selected."); return; }
 
         SetBusy(true);
+        SaveLastActions();
         _cts = new CancellationTokenSource();
         var service = new DeployService(_appConfig, Log);
 

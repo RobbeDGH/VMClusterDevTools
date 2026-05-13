@@ -50,7 +50,7 @@ public class Agent
 public class DeployAction
 {
     public string Name { get; set; } = "";
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; }
     public List<ActionStep> Steps { get; set; } = [];
 }
 
