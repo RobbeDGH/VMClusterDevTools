@@ -78,6 +78,8 @@ public class FileCopyStep : ActionStep
     public string Destination { get; set; } = "";
     public int MaxRetries { get; set; } = 5;
     public int RetryDelayMs { get; set; } = 2000;
+    /// <summary>When true, files that already exist at the destination are skipped.</summary>
+    public bool SkipExisting { get; set; } = false;
 
     public string ResolvedSource(Agent agent) => Resolve(Source, agent);
     public string ResolvedDestination(Agent agent) => Resolve(Destination, agent);

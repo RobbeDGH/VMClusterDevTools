@@ -135,13 +135,13 @@ public class DeployService
 
         if (Directory.Exists(source))
         {
-            await CopyDirectoryAsync(source, dest, step.MaxRetries, step.RetryDelayMs, ct);
+            await CopyDirectoryAsync(source, dest, step.MaxRetries, step.RetryDelayMs, step.SkipExisting, ct);
         }
         else if (File.Exists(source))
         {
             Directory.CreateDirectory(dest);
             var destFile = Path.Combine(dest, Path.GetFileName(source));
-            await CopyFileWithRetryAsync(source, destFile, step.MaxRetries, step.RetryDelayMs, ct);
+            await CopyFileWithRetryAsync(source, destFile, step.MaxRetries, step.RetryDelayMs, step.SkipExisting, ct);
         }
         else
         {
@@ -149,7 +149,7 @@ public class DeployService
         }
     }
 
-    private async Task CopyDirectoryAsync(string sourceDir, string destDir, int maxRetries, int retryDelayMs, CancellationToken ct)
+    private async Task CopyDirectoryAsync(string sourceDir, string destDir, int maxRetries, int retryDelayMs, bool skipExisting, CancellationToken ct)
     {
         Directory.CreateDirectory(destDir);
 
@@ -157,19 +157,25 @@ public class DeployService
         {
             ct.ThrowIfCancellationRequested();
             var destFile = Path.Combine(destDir, Path.GetFileName(file));
-            await CopyFileWithRetryAsync(file, destFile, maxRetries, retryDelayMs, ct);
+            await CopyFileWithRetryAsync(file, destFile, maxRetries, retryDelayMs, skipExisting, ct);
         }
 
         foreach (var dir in Directory.GetDirectories(sourceDir))
         {
             ct.ThrowIfCancellationRequested();
             var destSubDir = Path.Combine(destDir, Path.GetFileName(dir));
-            await CopyDirectoryAsync(dir, destSubDir, maxRetries, retryDelayMs, ct);
+            await CopyDirectoryAsync(dir, destSubDir, maxRetries, retryDelayMs, skipExisting, ct);
         }
     }
 
-    private async Task CopyFileWithRetryAsync(string source, string dest, int maxRetries, int retryDelayMs, CancellationToken ct)
+    private async Task CopyFileWithRetryAsync(string source, string dest, int maxRetries, int retryDelayMs, bool skipExisting, CancellationToken ct)
     {
+        if (skipExisting && File.Exists(dest))
+        {
+            _log($"  Skipped (exists): {Path.GetFileName(source)}");
+            return;
+        }
+
         for (int attempt = 1; ; attempt++)
         {
             try
