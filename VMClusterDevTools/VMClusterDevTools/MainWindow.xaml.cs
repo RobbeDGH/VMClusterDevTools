@@ -204,4 +204,6 @@ public partial class MainWindow : Window
     }
 
     private void ActionToggle_Changed(object sender, RoutedEventArgs e) => SaveLastActions();
+
+    private void BtnClearLog_Click(object sender, RoutedEventArgs e) => OutputLog.Clear();
 }
