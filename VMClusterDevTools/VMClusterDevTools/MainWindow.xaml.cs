@@ -159,7 +159,6 @@ public partial class MainWindow : Window
         if (_selectedCluster is null) { Log("No cluster selected."); return; }
 
         SetBusy(true);
-        SaveLastActions();
         _cts = new CancellationTokenSource();
         var service = new DeployService(_appConfig, Log);
 
@@ -186,4 +185,6 @@ public partial class MainWindow : Window
         _cts?.Cancel();
         Log("Cancellation requested...");
     }
+
+    private void ActionToggle_Changed(object sender, RoutedEventArgs e) => SaveLastActions();
 }

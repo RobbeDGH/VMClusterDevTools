@@ -200,7 +200,8 @@
             <ItemsControl x:Name="ActionList">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"/>
+                        <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                      Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
                 <ItemsControl.ItemsPanel>
