@@ -164,7 +164,6 @@ public class DeployService
     private async Task ExecuteFileListCopyAsync(FileListCopyStep step, Agent agent, CancellationToken ct)
     {
         var dest = step.ResolvedDestination(agent);
-        Directory.CreateDirectory(dest);
 
         var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -172,17 +171,24 @@ public class DeployService
         };
 
         var files = step.ResolvedFiles(variables).ToList();
+
+        // Pre-validate all files exist before touching the destination
+        var missing = files.Where(f => !File.Exists(f)).ToList();
+        if (missing.Count > 0)
+        {
+            _log($"  ✘ Aborting '{step.Name}' — {missing.Count} file(s) not found:");
+            foreach (var m in missing)
+                _log($"      • {m}");
+            throw new FileNotFoundException($"Missing {missing.Count} file(s) required by step '{step.Name}'. See log for details.");
+        }
+
+        Directory.CreateDirectory(dest);
+
         for (int i = 0; i < files.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var src = files[i];
-            if (!File.Exists(src))
-            {
-                _log($"    ✘ File not found: {src}");
-                continue;
-            }
-            var destFile = Path.Combine(dest, Path.GetFileName(src));
-            await CopyFileWithRetryAsync(src, destFile, step.MaxRetries, step.RetryDelayMs, step.SkipExisting, ct);
+            var destFile = Path.Combine(dest, Path.GetFileName(files[i]));
+            await CopyFileWithRetryAsync(files[i], destFile, step.MaxRetries, step.RetryDelayMs, step.SkipExisting, ct);
         }
     }
 
