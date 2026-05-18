@@ -55,7 +55,7 @@ public class DeployAction
 }
 
 /// <summary>
-/// A single step within an action. Polymorphic: FileCopyStep or TerminalCommandStep.
+/// A single step within an action. Polymorphic: DirectoryCopyStep, FileListCopyStep, or TerminalCommandStep.
 /// </summary>
 [JsonConverter(typeof(ActionStepConverter))]
 public abstract class ActionStep
@@ -72,7 +72,7 @@ public abstract class ActionStep
     }
 }
 
-public class FileCopyStep : ActionStep
+public class DirectoryCopyStep : ActionStep
 {
     public string Source { get; set; } = "";
     public string Destination { get; set; } = "";
@@ -92,6 +92,43 @@ public class TerminalCommandStep : ActionStep
     public string ResolvedCommand(Agent agent, string? psExecPath = null) => Resolve(Command, agent, psExecPath);
 }
 
+/// <summary>
+/// Copies a whitelist of files from different source paths to a single destination folder.
+/// Each entry in Files is a full or {variable}-resolved source path.
+/// </summary>
+public class FileListCopyStep : ActionStep
+{
+    /// <summary>Optional base path prepended to relative entries in Files. Supports {agent} and {variable} placeholders.</summary>
+    public string BasePath { get; set; } = "";
+
+    /// <summary>
+    /// List of file paths to copy. Can be absolute or relative to BasePath.
+    /// Supports placeholders like {server}.
+    /// </summary>
+    public List<string> Files { get; set; } = [];
+
+    public string Destination { get; set; } = "";
+    public int MaxRetries { get; set; } = 5;
+    public int RetryDelayMs { get; set; } = 2000;
+    public bool SkipExisting { get; set; } = false;
+
+    public string ResolvedDestination(Agent agent) => Resolve(Destination, agent);
+
+    public IEnumerable<string> ResolvedFiles(Dictionary<string, string> variables)
+    {
+        foreach (var file in Files)
+        {
+            var path = file;
+            foreach (var kv in variables)
+                path = path.Replace($"{{{kv.Key}}}", kv.Value, StringComparison.OrdinalIgnoreCase);
+
+            yield return Path.IsPathRooted(path) || string.IsNullOrEmpty(BasePath)
+                ? path
+                : Path.Combine(BasePath, path);
+        }
+    }
+}
+
 public class ActionStepConverter : JsonConverter<ActionStep>
 {
     public override ActionStep? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -105,8 +142,9 @@ public class ActionStepConverter : JsonConverter<ActionStep>
 
         return type switch
         {
-            nameof(FileCopyStep) => JsonSerializer.Deserialize<FileCopyStep>(raw, opts),
+            nameof(DirectoryCopyStep) => JsonSerializer.Deserialize<DirectoryCopyStep>(raw, opts),
             nameof(TerminalCommandStep) => JsonSerializer.Deserialize<TerminalCommandStep>(raw, opts),
+            nameof(FileListCopyStep) => JsonSerializer.Deserialize<FileListCopyStep>(raw, opts),
             _ => throw new JsonException($"Unknown step type: {type}"),
         };
     }

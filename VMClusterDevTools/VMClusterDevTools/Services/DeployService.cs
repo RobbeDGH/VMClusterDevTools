@@ -52,9 +52,18 @@ public class DeployService
             }
 
             // Check write access for file copy steps across all actions
-            foreach (var step in _appConfig.Actions.Where(a => a.Enabled).SelectMany(a => a.Steps).OfType<FileCopyStep>())
+            var destPaths = _appConfig.Actions.Where(a => a.Enabled).SelectMany(a => a.Steps)
+                .Select<ActionStep, string?>(s => s switch
+                {
+                    DirectoryCopyStep dcs => dcs.ResolvedDestination(agent),
+                    FileListCopyStep flcs => flcs.ResolvedDestination(agent),
+                    _ => null,
+                })
+                .Where(d => d is not null)
+                .Distinct()!;
+
+            foreach (var dest in destPaths)
             {
-                var dest = step.ResolvedDestination(agent);
                 _log($"  Checking write access to '{dest}' ...");
                 try
                 {
@@ -111,8 +120,11 @@ public class DeployService
 
                     switch (step)
                     {
-                        case FileCopyStep fcs:
-                            await ExecuteFileCopyAsync(fcs, agent, ct);
+                        case DirectoryCopyStep dcs:
+                            await ExecuteDirectoryCopyAsync(dcs, agent, ct);
+                            break;
+                        case FileListCopyStep flcs:
+                            await ExecuteFileListCopyAsync(flcs, agent, ct);
                             break;
                         case TerminalCommandStep tcs:
                             await ExecuteCommandAsync(tcs, agent, ct);
@@ -128,7 +140,7 @@ public class DeployService
         _log("=== All actions completed ===");
     }
 
-    private async Task ExecuteFileCopyAsync(FileCopyStep step, Agent agent, CancellationToken ct)
+    private async Task ExecuteDirectoryCopyAsync(DirectoryCopyStep step, Agent agent, CancellationToken ct)
     {
         var source = step.ResolvedSource(agent);
         var dest = step.ResolvedDestination(agent);
@@ -146,6 +158,31 @@ public class DeployService
         else
         {
             _log($"    ✘ Source not found: {source}");
+        }
+    }
+
+    private async Task ExecuteFileListCopyAsync(FileListCopyStep step, Agent agent, CancellationToken ct)
+    {
+        var dest = step.ResolvedDestination(agent);
+        Directory.CreateDirectory(dest);
+
+        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["agent"] = agent.Hostname,
+        };
+
+        var files = step.ResolvedFiles(variables).ToList();
+        for (int i = 0; i < files.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var src = files[i];
+            if (!File.Exists(src))
+            {
+                _log($"    ✘ File not found: {src}");
+                continue;
+            }
+            var destFile = Path.Combine(dest, Path.GetFileName(src));
+            await CopyFileWithRetryAsync(src, destFile, step.MaxRetries, step.RetryDelayMs, step.SkipExisting, ct);
         }
     }
 
