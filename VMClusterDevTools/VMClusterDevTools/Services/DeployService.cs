@@ -103,20 +103,22 @@ public class DeployService
 
         foreach (var action in actions.Where(a => a.Enabled))
         {
-            _log($"=== Action: {action.Name} ===");
+            _log("");
+            _log($"┌─ Action: {action.Name}");
             var totalSteps = action.Steps.Count;
 
             for (int ai = 0; ai < totalAgents; ai++)
             {
                 var agent = enabledAgents[ai];
-                _log($"--- Agent: {agent.Hostname} ---");
+                _log($"│");
+                _log($"│  Agent [{ai + 1}/{totalAgents}]: {agent.Hostname}");
 
                 for (int si = 0; si < totalSteps; si++)
                 {
                     var step = action.Steps[si];
                     ct.ThrowIfCancellationRequested();
                     _setStatus?.Invoke($"Agent #{ai + 1}/{totalAgents}: {agent.Hostname}  |  Step #{si + 1}/{totalSteps}: {step.Name}", "#bac2de");
-                    _log($"  Step: {step.Name}");
+                    _log($"│  ├─ Step [{si + 1}/{totalSteps}]: {step.Name}");
 
                     switch (step)
                     {
@@ -130,14 +132,18 @@ public class DeployService
                             await ExecuteCommandAsync(tcs, agent, ct);
                             break;
                         default:
-                            _log($"    Unknown step type: {step.GetType().Name}");
+                            _log($"│  │    ✘ Unknown step type: {step.GetType().Name}");
                             break;
                     }
                 }
             }
+
+            _log($"│");
+            _log($"└─ Done: {action.Name}");
         }
 
-        _log("=== All actions completed ===");
+        _log("");
+        _log("✔ All actions completed.");
     }
 
     private async Task ExecuteDirectoryCopyAsync(DirectoryCopyStep step, Agent agent, CancellationToken ct)
@@ -157,7 +163,7 @@ public class DeployService
         }
         else
         {
-            _log($"    ✘ Source not found: {source}");
+            _log($"│  │    ✘ Source not found: {source}");
         }
     }
 
@@ -176,9 +182,9 @@ public class DeployService
         var missing = files.Where(f => !File.Exists(f)).ToList();
         if (missing.Count > 0)
         {
-            _log($"  ✘ Aborting '{step.Name}' — {missing.Count} file(s) not found:");
+            _log($"│  │    ✘ Aborting '{step.Name}' — {missing.Count} file(s) not found:");
             foreach (var m in missing)
-                _log($"      • {m}");
+                _log($"│  │      • {m}");
             throw new FileNotFoundException($"Missing {missing.Count} file(s) required by step '{step.Name}'. See log for details.");
         }
 
@@ -215,7 +221,7 @@ public class DeployService
     {
         if (skipExisting && File.Exists(dest))
         {
-            _log($"  Skipped (exists): {Path.GetFileName(source)}");
+            _log($"│  │    → Skipped (exists): {Path.GetFileName(source)}");
             return;
         }
 
@@ -224,17 +230,17 @@ public class DeployService
             try
             {
                 File.Copy(source, dest, overwrite: true);
-                _log($"  Copied: {Path.GetFileName(source)}");
+                _log($"│  │    ✔ {Path.GetFileName(source)}");
                 return;
             }
             catch (IOException ex) when (attempt <= maxRetries)
             {
-                _log($"  ⚠ Retry {attempt}/{maxRetries} for {Path.GetFileName(source)}: {ex.Message}");
+                _log($"│  │    ⚠ Retry {attempt}/{maxRetries} for {Path.GetFileName(source)}: {ex.Message}");
                 await Task.Delay(retryDelayMs, ct);
             }
             catch (UnauthorizedAccessException)
             {
-                _log($"  ✘ Access denied (no retry): {Path.GetFileName(source)}");
+                _log($"│  │    ✘ Access denied (no retry): {Path.GetFileName(source)}");
                 throw;
             }
         }
@@ -243,7 +249,7 @@ public class DeployService
     private async Task ExecuteCommandAsync(TerminalCommandStep step, Agent agent, CancellationToken ct)
     {
         var command = step.ResolvedCommand(agent, _appConfig.PsExecPath);
-        _log($"  > {command}");
+        _log($"│  │    > {command}");
 
         // Split into exe + args, handling quoted exe paths
         string exe, args;
@@ -262,8 +268,11 @@ public class DeployService
 
         var (exitCode, output) = await RunProcessAsync(exe, args, ct);
         if (!string.IsNullOrWhiteSpace(output))
-            _log($"  {output.TrimEnd()}");
-        _log($"  Exit code: {exitCode}");
+        {
+            foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+                _log($"│  │    {line}");
+        }
+        _log($"│  │    Exit code: {exitCode}");
     }
 
     private static async Task<(int ExitCode, string Output)> RunProcessAsync(string fileName, string arguments, CancellationToken ct)
