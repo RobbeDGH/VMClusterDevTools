@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VMClusterDevTools"
         mc:Ignorable="d"
-        Title="VM Cluster Deploy Tools" Height="600" Width="900" Icon="app.png"
+        Title="VM Cluster Deploy Tools" Height="900" Width="1200" Icon="app.png"
         Background="#1e1e2e" Foreground="#cdd6f4">
 
     <Window.Resources>
