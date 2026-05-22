@@ -1,12 +1,19 @@
 ﻿<Window x:Class="VMClusterDevTools.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VMClusterDevTools"
         mc:Ignorable="d"
         Title="VM Cluster Deploy Tools" Height="900" Width="1200" Icon="app.png"
-        Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}">
+        Background="Transparent" Foreground="{DynamicResource TextBrush}"
+        SourceInitialized="Window_SourceInitialized"
+        StateChanged="Window_StateChanged">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="32" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
         <!-- GroupBox style -->
@@ -207,44 +214,122 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Caption button base style -->
+        <Style x:Key="CaptionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Close button goes red on hover -->
+        <Style x:Key="CaptionCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource RedBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="12">
+    <!-- Two-row root: margin compensates for Windows' 8px maximized overhang -->
+    <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="32"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Cluster Selection with theme toggle on the right -->
-        <DockPanel Grid.Row="0" LastChildFill="True">
-            <Button x:Name="BtnTheme"
-                    Content="☀" FontSize="15" Width="28" Height="22"
-                    DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,8"
-                    Padding="0" Background="Transparent" BorderThickness="0"
-                    Foreground="{DynamicResource SubtextBrush}" Cursor="Hand"
-                    Click="BtnTheme_Click" ToolTip="Switch to light mode"/>
-            <GroupBox Header="Cluster">
+        <!-- Caption row: fully themed, WPF owns all buttons -->
+        <Grid Grid.Row="0" MouseDown="CaptionBar_MouseDown" Background="{DynamicResource WindowBg}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Image Source="app.png" Width="16" Height="16" Margin="0,0,6,0"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="VM Cluster Deploy Tools"
+                           Foreground="{DynamicResource TextBrush}" FontSize="12"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+            <!-- Right-side caption controls -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BtnTheme"
+                        Content="☀" FontSize="14" Width="34"
+                        Style="{StaticResource CaptionButtonStyle}"
+                        Click="BtnTheme_Click" ToolTip="Switch to light mode"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <Button Content="—" FontSize="14"
+                        Style="{StaticResource CaptionButtonStyle}"
+                        Click="BtnMinimize_Click"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <Button x:Name="BtnMaxRestore" Content="□" FontSize="22"
+                        Style="{StaticResource CaptionButtonStyle}"
+                        Click="BtnMaxRestore_Click"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <Button Content="✕" FontSize="14"
+                        Style="{StaticResource CaptionCloseButtonStyle}"
+                        Click="BtnClose_Click"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Content area with theme background -->
+        <Border Grid.Row="1" Padding="12" Background="{DynamicResource WindowBg}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Cluster Selection -->
+            <GroupBox Grid.Row="0" Header="Cluster">
                 <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4"/>
             </GroupBox>
-        </DockPanel>
 
-        <!-- Agents -->
-        <GroupBox Grid.Row="1" Header="Agents">
-            <ItemsControl x:Name="AgentList">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <!-- Agents -->
+            <GroupBox Grid.Row="1" Header="Agents">
+                <ItemsControl x:Name="AgentList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
             </GroupBox>
 
             <!-- Actions -->
@@ -297,4 +382,6 @@
                 </StackPanel>
             </Grid>
         </Grid>
+        </Border>
+    </Grid>
 </Window>

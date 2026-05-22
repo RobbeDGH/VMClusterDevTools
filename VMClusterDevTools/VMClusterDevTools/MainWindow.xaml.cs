@@ -27,9 +27,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ApplyTheme(ReadLastTheme() == "light" ? "light" : "dark", updateDwm: false);
-        EnableDarkTitleBar(_isDarkTheme);
+        var theme = ReadLastTheme() == "light" ? "light" : "dark";
+        ApplyTheme(theme, updateDwm: false);
         LoadConfig();
+    }
+
+    // SourceInitialized fires after WindowChrome has set up the native frame.
+    // We read _isDarkTheme which was already set by ApplyTheme in the constructor.
+    private void Window_SourceInitialized(object sender, EventArgs e)
+    {
+        EnableDarkTitleBar(_isDarkTheme);
     }
 
     private void EnableDarkTitleBar(bool dark)
@@ -63,6 +70,33 @@ public partial class MainWindow : Window
 
     private void BtnTheme_Click(object sender, RoutedEventArgs e)
         => ApplyTheme(_isDarkTheme ? "light" : "dark");
+
+    private void CaptionBar_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
+            DragMove();
+    }
+
+    private void BtnMinimize_Click(object sender, RoutedEventArgs e)
+        => WindowState = WindowState.Minimized;
+
+    private void BtnMaxRestore_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    private void Window_StateChanged(object sender, EventArgs e)
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        // Compensate for Windows pushing the window 8px beyond screen edges when maximized
+        RootGrid.Margin = maximized ? new Thickness(8, 8, 8, 0) : new Thickness(0);
+        BtnMaxRestore.Content = maximized ? "❐" : "□";
+    }
+
+    private void BtnClose_Click(object sender, RoutedEventArgs e)
+        => Close();
 
     private static string? ReadLastTheme()
     {
