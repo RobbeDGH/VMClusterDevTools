@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Catppuccin Mocha -->
+    <SolidColorBrush x:Key="WindowBg"       Color="#1e1e2e"/>
+    <SolidColorBrush x:Key="AccentBrush"    Color="#89b4fa"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#74c7ec"/>
+    <SolidColorBrush x:Key="SurfaceBrush"   Color="#313244"/>
+    <SolidColorBrush x:Key="Surface2Brush"  Color="#45475a"/>
+    <SolidColorBrush x:Key="Surface3Brush"  Color="#585b70"/>
+    <SolidColorBrush x:Key="TextBrush"      Color="#cdd6f4"/>
+    <SolidColorBrush x:Key="SubtextBrush"   Color="#bac2de"/>
+    <SolidColorBrush x:Key="GreenBrush"     Color="#a6e3a1"/>
+    <SolidColorBrush x:Key="RedBrush"       Color="#f38ba8"/>
+    <SolidColorBrush x:Key="OrangeBrush"    Color="#fab387"/>
+    <SolidColorBrush x:Key="LogBg"          Color="#181825"/>
+    <SolidColorBrush x:Key="LogFg"          Color="#a6e3a1"/>
+    <SolidColorBrush x:Key="AccentFgBrush"  Color="#1e1e2e"/>
+    <!-- Chip checked state colours -->
+    <SolidColorBrush x:Key="ChipCheckedBg"  Color="#89b4fa"/>
+    <SolidColorBrush x:Key="ChipHoverBorder" Color="#89b4fa"/>
+
+</ResourceDictionary>

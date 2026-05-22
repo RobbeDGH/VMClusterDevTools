@@ -17,6 +17,9 @@ public partial class MainWindow : Window
     private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
     private static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
     private static string LastActionsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-actions");
+    private static string LastThemePath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-theme");
+
+    private bool _isDarkTheme = true;
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
@@ -24,15 +27,53 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        EnableDarkTitleBar();
+        ApplyTheme(ReadLastTheme() == "light" ? "light" : "dark", updateDwm: false);
+        EnableDarkTitleBar(_isDarkTheme);
         LoadConfig();
     }
 
-    private void EnableDarkTitleBar()
+    private void EnableDarkTitleBar(bool dark)
     {
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
-        int value = 1;
+        int value = dark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, 20, ref value, sizeof(int));
+    }
+
+    private void ApplyTheme(string theme, bool updateDwm = true)
+    {
+        _isDarkTheme = theme == "dark";
+        var uri = new Uri($"Themes/{(theme == "dark" ? "Dark" : "Light")}.xaml", UriKind.Relative);
+        var dict = new ResourceDictionary { Source = uri };
+
+        var appDicts = Application.Current.Resources.MergedDictionaries;
+        // Replace the first merged dictionary (the theme one)
+        if (appDicts.Count > 0)
+            appDicts[0] = dict;
+        else
+            appDicts.Add(dict);
+
+        BtnTheme.Content = _isDarkTheme ? "☀" : "🌙";
+        BtnTheme.ToolTip = _isDarkTheme ? "Switch to light mode" : "Switch to dark mode";
+
+        if (updateDwm)
+            EnableDarkTitleBar(_isDarkTheme);
+
+        SaveLastTheme(theme);
+    }
+
+    private void BtnTheme_Click(object sender, RoutedEventArgs e)
+        => ApplyTheme(_isDarkTheme ? "light" : "dark");
+
+    private static string? ReadLastTheme()
+    {
+        try { return File.Exists(LastThemePath) ? File.ReadAllText(LastThemePath).Trim() : null; }
+        catch { return null; }
+    }
+
+    private static void SaveLastTheme(string theme)
+    {
+        try { File.WriteAllText(LastThemePath, theme); }
+        catch { /* best effort */ }
     }
 
     private void LoadConfig()

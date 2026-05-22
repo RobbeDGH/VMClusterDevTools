@@ -6,33 +6,23 @@
         xmlns:local="clr-namespace:VMClusterDevTools"
         mc:Ignorable="d"
         Title="VM Cluster Deploy Tools" Height="900" Width="1200" Icon="app.png"
-        Background="#1e1e2e" Foreground="#cdd6f4">
+        Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}">
 
     <Window.Resources>
-        <!-- Accent colors -->
-        <SolidColorBrush x:Key="AccentBrush" Color="#89b4fa"/>
-        <SolidColorBrush x:Key="AccentHoverBrush" Color="#74c7ec"/>
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#313244"/>
-        <SolidColorBrush x:Key="Surface2Brush" Color="#45475a"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#cdd6f4"/>
-        <SolidColorBrush x:Key="SubtextBrush" Color="#bac2de"/>
-        <SolidColorBrush x:Key="GreenBrush" Color="#a6e3a1"/>
-        <SolidColorBrush x:Key="RedBrush" Color="#f38ba8"/>
-
         <!-- GroupBox style -->
         <Style TargetType="GroupBox">
-            <Setter Property="BorderBrush" Value="{StaticResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Padding" Value="6"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
         <!-- Button style -->
         <Style TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Surface2Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -45,7 +35,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="{StaticResource Surface2Brush}"/>
+                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4"/>
@@ -58,9 +48,9 @@
 
         <!-- Toggle button style for agents/actions -->
         <Style x:Key="ToggleChipStyle" TargetType="ToggleButton">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource SubtextBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Surface2Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,6"/>
             <Setter Property="Margin" Value="4,3"/>
@@ -74,12 +64,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#89b4fa"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#89b4fa"/>
-                                <Setter Property="Foreground" Value="#1e1e2e"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipCheckedBg}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ChipCheckedBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#89b4fa"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ChipHoverBorder}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -92,10 +82,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Border x:Name="Bd" Background="#45475a" CornerRadius="3" Margin="2"/>
+                        <Border x:Name="Bd" Background="{DynamicResource Surface2Brush}" CornerRadius="3" Margin="2"/>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#585b70"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Surface3Brush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -104,7 +94,7 @@
         </Style>
 
         <Style TargetType="ScrollBar">
-            <Setter Property="Background" Value="#1e1e2e"/>
+            <Setter Property="Background" Value="{DynamicResource WindowBg}"/>
             <Setter Property="Width" Value="8"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -142,9 +132,9 @@
 
         <!-- ComboBox styling -->
         <Style TargetType="ComboBox">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -155,15 +145,15 @@
                                           ClickMode="Press">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="Border" Background="{StaticResource SurfaceBrush}"
-                                                BorderBrush="{StaticResource Surface2Brush}" BorderThickness="1" CornerRadius="4">
+                                        <Border x:Name="Border" Background="{DynamicResource SurfaceBrush}"
+                                                BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" CornerRadius="4">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition/>
                                                     <ColumnDefinition Width="20"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Path Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                      Data="M0,0 L4,4 8,0" Stroke="{StaticResource SubtextBrush}" StrokeThickness="1.5"/>
+                                                      Data="M0,0 L4,4 8,0" Stroke="{DynamicResource SubtextBrush}" StrokeThickness="1.5"/>
                                             </Grid>
                                         </Border>
                                     </ControlTemplate>
@@ -175,7 +165,7 @@
                                               Margin="10,6,28,6" VerticalAlignment="Center" HorizontalAlignment="Left">
                                 <ContentPresenter.Resources>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                     </Style>
                                 </ContentPresenter.Resources>
                             </ContentPresenter>
@@ -183,7 +173,8 @@
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
                                 <Grid x:Name="DropDown" SnapsToDevicePixels="True"
                                       MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
-                                    <Border x:Name="DropDownBorder" Background="#313244" BorderBrush="#45475a"
+                                    <Border x:Name="DropDownBorder" Background="{DynamicResource SurfaceBrush}"
+                                            BorderBrush="{DynamicResource Surface2Brush}"
                                             BorderThickness="1" CornerRadius="4" Margin="0,2,0,0"/>
                                     <ScrollViewer Margin="4,6" SnapsToDevicePixels="True">
                                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -198,7 +189,7 @@
 
         <!-- ComboBoxItem styling -->
         <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Padding" Value="8,4"/>
             <Setter Property="Template">
@@ -209,7 +200,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#45475a"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Surface2Brush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -227,10 +218,18 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Cluster Selection -->
-        <GroupBox Grid.Row="0" Header="Cluster">
-            <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4"/>
-        </GroupBox>
+        <!-- Cluster Selection with theme toggle on the right -->
+        <DockPanel Grid.Row="0" LastChildFill="True">
+            <Button x:Name="BtnTheme"
+                    Content="☀" FontSize="15" Width="28" Height="22"
+                    DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,8"
+                    Padding="0" Background="Transparent" BorderThickness="0"
+                    Foreground="{DynamicResource SubtextBrush}" Cursor="Hand"
+                    Click="BtnTheme_Click" ToolTip="Switch to light mode"/>
+            <GroupBox Header="Cluster">
+                <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4"/>
+            </GroupBox>
+        </DockPanel>
 
         <!-- Agents -->
         <GroupBox Grid.Row="1" Header="Agents">
@@ -246,56 +245,56 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-        </GroupBox>
+            </GroupBox>
 
-        <!-- Actions -->
-        <GroupBox Grid.Row="2" Header="Actions">
-            <ItemsControl x:Name="ActionList">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
-                                      Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-        </GroupBox>
+            <!-- Actions -->
+            <GroupBox Grid.Row="2" Header="Actions">
+                <ItemsControl x:Name="ActionList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                          Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </GroupBox>
 
-        <!-- Output Log -->
-        <Grid Grid.Row="3" Margin="0,0,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                <TextBlock Text="Output" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Button Content="Clear" DockPanel.Dock="Right" HorizontalAlignment="Right" Width="60"
-                        Padding="8,3" Click="BtnClearLog_Click"/>
-            </DockPanel>
-            <Border Grid.Row="1" BorderBrush="{StaticResource Surface2Brush}" BorderThickness="1">
-                <TextBox x:Name="OutputLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
-                         HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas" FontSize="12"
-                         TextWrapping="Wrap" AcceptsReturn="True"
-                         Background="#181825" Foreground="#a6e3a1" BorderThickness="0"
-                         Padding="6"/>
-            </Border>
+            <!-- Output Log -->
+            <Grid Grid.Row="3">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <TextBlock Text="Output" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Content="Clear" DockPanel.Dock="Right" HorizontalAlignment="Right" Width="60"
+                            Padding="8,3" Click="BtnClearLog_Click"/>
+                </DockPanel>
+                <Border Grid.Row="1" BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1">
+                    <TextBox x:Name="OutputLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas" FontSize="12"
+                             TextWrapping="Wrap" AcceptsReturn="True"
+                             Background="{DynamicResource LogBg}" Foreground="{DynamicResource LogFg}" BorderThickness="0"
+                             Padding="6"/>
+                </Border>
+            </Grid>
+
+            <!-- Bottom bar -->
+            <Grid Grid.Row="4" Margin="0,10,0,0">
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" HorizontalAlignment="Left"
+                           FontFamily="Cascadia Mono,Consolas" FontSize="12" Foreground="{DynamicResource SubtextBrush}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
+                    <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
+                            Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
+                    <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
+                            Background="{DynamicResource RedBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
+                </StackPanel>
+            </Grid>
         </Grid>
-
-        <!-- Bottom bar -->
-        <Grid Grid.Row="4" Margin="0,10,0,0">
-            <TextBlock x:Name="StatusText" VerticalAlignment="Center" HorizontalAlignment="Left"
-                       FontFamily="Cascadia Mono,Consolas" FontSize="12" Foreground="{StaticResource SubtextBrush}"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
-                <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
-                        Background="#89b4fa" Foreground="#1e1e2e"/>
-                <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
-                        Background="#f38ba8" Foreground="#1e1e2e"/>
-            </StackPanel>
-        </Grid>
-    </Grid>
 </Window>
