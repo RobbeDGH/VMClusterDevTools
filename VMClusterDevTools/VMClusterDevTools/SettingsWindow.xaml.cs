@@ -257,7 +257,7 @@ public partial class SettingsWindow : Window
                     ChkFlSkip.IsChecked = f.SkipExisting;
                     PanelFileList.Visibility = Visibility.Visible;
                     break;
-                case TerminalCommandStep t:
+                case RemoteTerminalCommandStep t:
                     TxtCommand.Text = t.Command;
                     PanelCommand.Visibility = Visibility.Visible;
                     break;
@@ -320,9 +320,9 @@ public partial class SettingsWindow : Window
     private void ChkFlSkip_Changed(object sender, RoutedEventArgs e)
     { if (!_suppressStepEvents && SelectedStep is FileListCopyStep f) f.SkipExisting = ChkFlSkip.IsChecked == true; }
 
-    // TerminalCommandStep
+    // RemoteTerminalCommandStep
     private void TxtCommand_TextChanged(object sender, TextChangedEventArgs e)
-    { if (!_suppressStepEvents && SelectedStep is TerminalCommandStep t) t.Command = TxtCommand.Text; }
+    { if (!_suppressStepEvents && SelectedStep is RemoteTerminalCommandStep t) t.Command = TxtCommand.Text; }
 
     // Add step buttons
     private void BtnAddDirCopy_Click(object sender, RoutedEventArgs e)
@@ -332,7 +332,7 @@ public partial class SettingsWindow : Window
         => AddStep(new FileListCopyStep { Name = "File List Copy" });
 
     private void BtnAddCommand_Click(object sender, RoutedEventArgs e)
-        => AddStep(new TerminalCommandStep { Name = "Command" });
+        => AddStep(new RemoteTerminalCommandStep { Name = "Command" });
 
     private void AddStep(ActionStep step)
     {

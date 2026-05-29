@@ -56,7 +56,7 @@ public class DeployAction
 }
 
 /// <summary>
-/// A single step within an action. Polymorphic: DirectoryCopyStep, FileListCopyStep, or TerminalCommandStep.
+/// A single step within an action. Polymorphic: DirectoryCopyStep, FileListCopyStep, or RemoteTerminalCommandStep.
 /// </summary>
 [JsonConverter(typeof(ActionStepConverter))]
 public abstract class ActionStep
@@ -64,13 +64,8 @@ public abstract class ActionStep
     public string Name { get; set; } = "";
     public string Type => GetType().Name;
 
-    protected static string Resolve(string template, Agent agent, string? psExecPath = null)
-    {
-        var result = template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
-        if (psExecPath is not null)
-            result = result.Replace("{psexec}", psExecPath, StringComparison.OrdinalIgnoreCase);
-        return result;
-    }
+    protected static string Resolve(string template, Agent agent)
+        => template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
 }
 
 public class DirectoryCopyStep : ActionStep
@@ -86,11 +81,16 @@ public class DirectoryCopyStep : ActionStep
     public string ResolvedDestination(Agent agent) => Resolve(Destination, agent);
 }
 
-public class TerminalCommandStep : ActionStep
+/// <summary>
+/// A terminal command executed remotely on an agent. The stored <see cref="Command"/> is the real
+/// command only; it is always run via "psexec \\{agent}" using the configured PsExec path.
+/// </summary>
+public class RemoteTerminalCommandStep : ActionStep
 {
     public string Command { get; set; } = "";
 
-    public string ResolvedCommand(Agent agent, string? psExecPath = null) => Resolve(Command, agent, psExecPath);
+    /// <summary>Resolves the real command, expanding the {agent} placeholder.</summary>
+    public string ResolvedCommand(Agent agent) => Resolve(Command, agent);
 }
 
 /// <summary>
@@ -144,7 +144,7 @@ public class ActionStepConverter : JsonConverter<ActionStep>
         return type switch
         {
             nameof(DirectoryCopyStep) => JsonSerializer.Deserialize<DirectoryCopyStep>(raw, opts),
-            nameof(TerminalCommandStep) => JsonSerializer.Deserialize<TerminalCommandStep>(raw, opts),
+            nameof(RemoteTerminalCommandStep) => JsonSerializer.Deserialize<RemoteTerminalCommandStep>(raw, opts),
             nameof(FileListCopyStep) => JsonSerializer.Deserialize<FileListCopyStep>(raw, opts),
             _ => throw new JsonException($"Unknown step type: {type}"),
         };

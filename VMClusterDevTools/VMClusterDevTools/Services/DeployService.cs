@@ -122,7 +122,7 @@ public class DeployService
                         case FileListCopyStep flcs:
                             await ExecuteFileListCopyAsync(flcs, agent, ct);
                             break;
-                        case TerminalCommandStep tcs:
+                        case RemoteTerminalCommandStep tcs:
                             await ExecuteCommandAsync(tcs, agent, ct);
                             break;
                         default:
@@ -240,25 +240,14 @@ public class DeployService
         }
     }
 
-    private async Task ExecuteCommandAsync(TerminalCommandStep step, Agent agent, CancellationToken ct)
+    private async Task ExecuteCommandAsync(RemoteTerminalCommandStep step, Agent agent, CancellationToken ct)
     {
-        var command = step.ResolvedCommand(agent, _appConfig.PsExecPath);
-        _log($"│  │    > {command}");
+        var command = step.ResolvedCommand(agent);
 
-        // Split into exe + args, handling quoted exe paths
-        string exe, args;
-        if (command.StartsWith('"'))
-        {
-            var endQuote = command.IndexOf('"', 1);
-            exe = command[1..endQuote];
-            args = endQuote + 1 < command.Length ? command[(endQuote + 2)..] : "";
-        }
-        else
-        {
-            var parts = command.Split(' ', 2);
-            exe = parts[0];
-            args = parts.Length > 1 ? parts[1] : "";
-        }
+        // Every command runs remotely via: psexec \\{agent} <command>
+        var exe = _appConfig.PsExecPath;
+        var args = $"\\\\{agent.Hostname} {command}";
+        _log($"│  │    Executing remote command: {command}");
 
         var (exitCode, output) = await RunProcessAsync(exe, args, ct);
         if (!string.IsNullOrWhiteSpace(output))
