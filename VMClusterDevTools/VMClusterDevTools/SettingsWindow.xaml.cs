@@ -1,5 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,8 +16,9 @@ public partial class SettingsWindow : Window
     private readonly AppConfig _config;
     private readonly string _configPath;
 
-    // Deep-clone clusters so we only mutate on Save
     private readonly List<Cluster> _clusters;
+    private readonly List<DeployAction> _actions;
+    private bool _suppressStepEvents;
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
@@ -26,16 +29,15 @@ public partial class SettingsWindow : Window
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).EnsureHandle();
-            // Read whether the app is currently in dark mode from the main window's resource
             bool dark = Application.Current.Resources.MergedDictionaries
                 .Any(d => d.Source?.OriginalString.Contains("Dark") == true);
             int value = dark ? 1 : 0;
             DwmSetWindowAttribute(hwnd, 20, ref value, sizeof(int));
         };
+
         _config = config;
         _configPath = configPath;
 
-        // Clone clusters/agents so edits don't affect the live config until saved
         _clusters = config.Clusters
             .Select(c => new Cluster
             {
@@ -44,12 +46,31 @@ public partial class SettingsWindow : Window
             })
             .ToList();
 
+        _actions = CloneActions(config.Actions);
+
         TxtPsExecPath.Text = config.PsExecPath;
         ClusterList.ItemsSource = _clusters;
+        ActionList.ItemsSource = _actions;
         UpdateAgentPanel();
+        UpdateActionDetail();
+        UpdateStepEditor();
     }
 
-    // ── Cluster ─────────────────────────────────────────────────────────────
+    // ── Action clone helper ───────────────────────────────────────────────────
+
+    private static List<DeployAction> CloneActions(List<DeployAction> source)
+    {
+        var opts = new JsonSerializerOptions
+        {
+            WriteIndented = false,
+            Converters = { new JsonStringEnumConverter(), new ActionStepConverter() },
+            PropertyNameCaseInsensitive = true,
+        };
+        var json = JsonSerializer.Serialize(source, opts);
+        return JsonSerializer.Deserialize<List<DeployAction>>(json, opts) ?? [];
+    }
+
+    // ── Cluster ───────────────────────────────────────────────────────────────
 
     private Cluster? SelectedCluster => ClusterList.SelectedItem as Cluster;
 
@@ -79,7 +100,6 @@ public partial class SettingsWindow : Window
     {
         if (SelectedCluster is not { } cluster) return;
         cluster.Name = TxtClusterName.Text;
-        // Refresh the ListBox display
         var idx = ClusterList.SelectedIndex;
         ClusterList.Items.Refresh();
         ClusterList.SelectedIndex = idx;
@@ -103,7 +123,7 @@ public partial class SettingsWindow : Window
         ClusterList.SelectedIndex = _clusters.Count > 0 ? 0 : -1;
     }
 
-    // ── Agent ────────────────────────────────────────────────────────────────
+    // ── Agent ──────────────────────────────────────────────────────────────────
 
     private void BtnAddAgent_Click(object sender, RoutedEventArgs e)
     {
@@ -128,7 +148,221 @@ public partial class SettingsWindow : Window
         if (e.Key == Key.Enter) BtnAddAgent_Click(sender, e);
     }
 
-    // ── PsExec browse ────────────────────────────────────────────────────────
+    // ── Action ────────────────────────────────────────────────────────────────
+
+    private DeployAction? SelectedAction => ActionList.SelectedItem as DeployAction;
+    private ActionStep? SelectedStep => StepList.SelectedItem as ActionStep;
+
+    private void ActionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateActionDetail();
+        UpdateStepEditor();
+    }
+
+    private void UpdateActionDetail()
+    {
+        var action = SelectedAction;
+        bool has = action is not null;
+        TxtActionName.IsEnabled = has;
+
+        if (has)
+        {
+            TxtActionName.Text = action!.Name;
+            StepList.ItemsSource = action.Steps;
+        }
+        else
+        {
+            TxtActionName.Text = "";
+            StepList.ItemsSource = null;
+        }
+    }
+
+    private void TxtActionName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (SelectedAction is not { } action) return;
+        action.Name = TxtActionName.Text;
+        var idx = ActionList.SelectedIndex;
+        ActionList.Items.Refresh();
+        ActionList.SelectedIndex = idx;
+    }
+
+    private void BtnAddAction_Click(object sender, RoutedEventArgs e)
+    {
+        var action = new DeployAction { Name = "New Action" };
+        _actions.Add(action);
+        ActionList.Items.Refresh();
+        ActionList.SelectedItem = action;
+        TxtActionName.Focus();
+        TxtActionName.SelectAll();
+    }
+
+    private void BtnRemoveAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedAction is not { } action) return;
+        _actions.Remove(action);
+        ActionList.Items.Refresh();
+        ActionList.SelectedIndex = _actions.Count > 0 ? 0 : -1;
+        UpdateStepEditor();
+    }
+
+    // ── Step ──────────────────────────────────────────────────────────────────
+
+    private void StepList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        => UpdateStepEditor();
+
+    private void UpdateStepEditor()
+    {
+        _suppressStepEvents = true;
+        try
+        {
+            PanelDirCopy.Visibility = Visibility.Collapsed;
+            PanelFileList.Visibility = Visibility.Collapsed;
+            PanelCommand.Visibility = Visibility.Collapsed;
+            TxtNoStep.Visibility = Visibility.Collapsed;
+            TxtStepName.IsEnabled = false;
+
+            var step = SelectedStep;
+            if (step is null)
+            {
+                TxtStepName.Text = "";
+                TxtNoStep.Visibility = Visibility.Visible;
+                return;
+            }
+
+            TxtStepName.Text = step.Name;
+            TxtStepName.IsEnabled = true;
+
+            switch (step)
+            {
+                case DirectoryCopyStep d:
+                    TxtDirSource.Text = d.Source;
+                    TxtDirDest.Text = d.Destination;
+                    TxtDirRetries.Text = d.MaxRetries.ToString();
+                    TxtDirDelay.Text = d.RetryDelayMs.ToString();
+                    ChkDirSkip.IsChecked = d.SkipExisting;
+                    PanelDirCopy.Visibility = Visibility.Visible;
+                    break;
+                case FileListCopyStep f:
+                    TxtFlBasePath.Text = f.BasePath;
+                    TxtFlDest.Text = f.Destination;
+                    TxtFlFiles.Text = string.Join(Environment.NewLine, f.Files);
+                    TxtFlRetries.Text = f.MaxRetries.ToString();
+                    TxtFlDelay.Text = f.RetryDelayMs.ToString();
+                    ChkFlSkip.IsChecked = f.SkipExisting;
+                    PanelFileList.Visibility = Visibility.Visible;
+                    break;
+                case TerminalCommandStep t:
+                    TxtCommand.Text = t.Command;
+                    PanelCommand.Visibility = Visibility.Visible;
+                    break;
+            }
+        }
+        finally
+        {
+            _suppressStepEvents = false;
+        }
+    }
+
+    private void TxtStepName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressStepEvents || SelectedStep is not { } step) return;
+        step.Name = TxtStepName.Text;
+        var idx = StepList.SelectedIndex;
+        StepList.Items.Refresh();
+        StepList.SelectedIndex = idx;
+    }
+
+    // DirectoryCopyStep field events
+    private void TxtDirSource_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is DirectoryCopyStep d) d.Source = TxtDirSource.Text; }
+
+    private void TxtDirDest_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is DirectoryCopyStep d) d.Destination = TxtDirDest.Text; }
+
+    private void TxtDirRetries_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is DirectoryCopyStep d && int.TryParse(TxtDirRetries.Text, out var v)) d.MaxRetries = v; }
+
+    private void TxtDirDelay_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is DirectoryCopyStep d && int.TryParse(TxtDirDelay.Text, out var v)) d.RetryDelayMs = v; }
+
+    private void ChkDirSkip_Changed(object sender, RoutedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is DirectoryCopyStep d) d.SkipExisting = ChkDirSkip.IsChecked == true; }
+
+    // FileListCopyStep field events
+    private void TxtFlBasePath_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is FileListCopyStep f) f.BasePath = TxtFlBasePath.Text; }
+
+    private void TxtFlDest_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is FileListCopyStep f) f.Destination = TxtFlDest.Text; }
+
+    private void TxtFlFiles_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressStepEvents || SelectedStep is not FileListCopyStep f) return;
+        f.Files = TxtFlFiles.Text
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0)
+            .ToList();
+    }
+
+    private void TxtFlRetries_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is FileListCopyStep f && int.TryParse(TxtFlRetries.Text, out var v)) f.MaxRetries = v; }
+
+    private void TxtFlDelay_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is FileListCopyStep f && int.TryParse(TxtFlDelay.Text, out var v)) f.RetryDelayMs = v; }
+
+    private void ChkFlSkip_Changed(object sender, RoutedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is FileListCopyStep f) f.SkipExisting = ChkFlSkip.IsChecked == true; }
+
+    // TerminalCommandStep
+    private void TxtCommand_TextChanged(object sender, TextChangedEventArgs e)
+    { if (!_suppressStepEvents && SelectedStep is TerminalCommandStep t) t.Command = TxtCommand.Text; }
+
+    // Add step buttons
+    private void BtnAddDirCopy_Click(object sender, RoutedEventArgs e)
+        => AddStep(new DirectoryCopyStep { Name = "Directory Copy" });
+
+    private void BtnAddFileListCopy_Click(object sender, RoutedEventArgs e)
+        => AddStep(new FileListCopyStep { Name = "File List Copy" });
+
+    private void BtnAddCommand_Click(object sender, RoutedEventArgs e)
+        => AddStep(new TerminalCommandStep { Name = "Command" });
+
+    private void AddStep(ActionStep step)
+    {
+        if (SelectedAction is not { } action) return;
+        action.Steps.Add(step);
+        StepList.Items.Refresh();
+        StepList.SelectedItem = step;
+    }
+
+    private void BtnRemoveStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedAction is not { } action || SelectedStep is not { } step) return;
+        action.Steps.Remove(step);
+        StepList.Items.Refresh();
+        UpdateStepEditor();
+    }
+
+    private void BtnMoveStepUp_Click(object sender, RoutedEventArgs e)
+        => MoveStep(-1);
+
+    private void BtnMoveStepDown_Click(object sender, RoutedEventArgs e)
+        => MoveStep(1);
+
+    private void MoveStep(int delta)
+    {
+        if (SelectedAction is not { } action || SelectedStep is not { } step) return;
+        var idx = action.Steps.IndexOf(step);
+        var newIdx = idx + delta;
+        if (newIdx < 0 || newIdx >= action.Steps.Count) return;
+        action.Steps.RemoveAt(idx);
+        action.Steps.Insert(newIdx, step);
+        StepList.Items.Refresh();
+        StepList.SelectedItem = step;
+    }
+
+    // ── PsExec browse ─────────────────────────────────────────────────────────
 
     private void BtnBrowsePsExec_Click(object sender, RoutedEventArgs e)
     {
@@ -142,12 +376,13 @@ public partial class SettingsWindow : Window
             TxtPsExecPath.Text = dlg.FileName;
     }
 
-    // ── Save / Cancel ─────────────────────────────────────────────────────────
+    // ── Save / Cancel ──────────────────────────────────────────────────────────
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
         _config.PsExecPath = TxtPsExecPath.Text.Trim();
         _config.Clusters = _clusters;
+        _config.Actions = _actions;
         _config.Save(_configPath);
         DialogResult = true;
         Close();
