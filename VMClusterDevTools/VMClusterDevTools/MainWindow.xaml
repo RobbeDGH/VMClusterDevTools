@@ -306,34 +306,39 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Cluster Selection -->
-            <GroupBox Grid.Row="0" Header="Cluster">
-                <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4"/>
-            </GroupBox>
+            <!-- Cluster + Agents side by side -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
 
-            <!-- Agents -->
-            <GroupBox Grid.Row="1" Header="Agents">
-                <ItemsControl x:Name="AgentList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-            </GroupBox>
+                <GroupBox Grid.Column="0" Header="Cluster" Margin="0,0,8,8">
+                    <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4" MinWidth="160"/>
+                </GroupBox>
+
+                <GroupBox Grid.Column="1" Header="Agents">
+                    <ItemsControl x:Name="AgentList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </GroupBox>
+            </Grid>
 
             <!-- Actions -->
-            <GroupBox Grid.Row="2" Header="Actions">
+            <GroupBox Grid.Row="1" Header="Actions">
                 <ItemsControl x:Name="ActionList">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -350,7 +355,7 @@
             </GroupBox>
 
             <!-- Output Log -->
-            <Grid Grid.Row="3">
+            <Grid Grid.Row="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -370,7 +375,7 @@
             </Grid>
 
             <!-- Bottom bar -->
-            <Grid Grid.Row="4" Margin="0,10,0,0">
+            <Grid Grid.Row="3" Margin="0,10,0,0">
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" HorizontalAlignment="Left"
                            FontFamily="Cascadia Mono,Consolas" FontSize="12" Foreground="{DynamicResource SubtextBrush}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
