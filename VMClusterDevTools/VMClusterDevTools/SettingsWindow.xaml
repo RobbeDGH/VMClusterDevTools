@@ -270,9 +270,8 @@
                     <Grid Grid.Column="2">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- Action name -->
@@ -281,95 +280,108 @@
                             <TextBox x:Name="TxtActionName" TextChanged="TxtActionName_TextChanged"/>
                         </DockPanel>
 
-                        <!-- Step list -->
-                        <ListBox x:Name="StepList" Grid.Row="1"
-                                 SelectionChanged="StepList_SelectionChanged"
-                                 DisplayMemberPath="Name"/>
-
                         <!-- Step controls -->
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,6,0,0">
-                            <Button Content="↑" Width="28" Margin="0,0,4,0" Click="BtnMoveStepUp_Click"/>
-                            <Button Content="↓" Width="28" Margin="0,0,8,0" Click="BtnMoveStepDown_Click"/>
-                            <Button Content="✕ Remove step" Margin="0,0,12,0" Click="BtnRemoveStep_Click"/>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="&#x2191;" Width="28" Margin="0,0,4,0" Click="BtnMoveStepUp_Click"/>
+                            <Button Content="&#x2193;" Width="28" Margin="0,0,8,0" Click="BtnMoveStepDown_Click"/>
+                            <Button Content="&#x2715; Remove step" Margin="0,0,12,0" Click="BtnRemoveStep_Click"/>
                             <TextBlock Text="Add:" Style="{StaticResource LabelStyle}"/>
                             <Button Content="Directory Copy" Margin="0,0,4,0" Click="BtnAddDirCopy_Click"/>
                             <Button Content="File List Copy" Margin="0,0,4,0" Click="BtnAddFileListCopy_Click"/>
                             <Button Content="Command" Click="BtnAddCommand_Click"/>
                         </StackPanel>
 
-                        <!-- Step editor (type-specific panels) -->
-                        <Border Grid.Row="3" Margin="0,8,0,0" Background="{DynamicResource SurfaceBrush}"
-                                BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" CornerRadius="4"
-                                Padding="10">
-                            <StackPanel>
+                        <!-- Step list + splitter + editor in a sub-grid so buttons are unaffected -->
+                        <Grid Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="2*" MinHeight="50"/>
+                                <RowDefinition Height="6"/>
+                                <RowDefinition Height="*" MinHeight="80"/>
+                            </Grid.RowDefinitions>
 
-                                <!-- Step name (all types) -->
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Step name:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                    <TextBox x:Name="TxtStepName" TextChanged="TxtStepName_TextChanged"/>
-                                </DockPanel>
+                            <!-- Step list -->
+                            <ListBox x:Name="StepList" Grid.Row="0"
+                                     SelectionChanged="StepList_SelectionChanged"
+                                     DisplayMemberPath="Name"/>
 
-                                <!-- DirectoryCopyStep fields -->
-                                <StackPanel x:Name="PanelDirCopy" Visibility="Collapsed">
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Source:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtDirSource" TextChanged="TxtDirSource_TextChanged"/>
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Destination:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtDirDest" TextChanged="TxtDirDest_TextChanged"/>
-                                    </DockPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                        <TextBlock Text="Max retries:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtDirRetries" Width="60" TextChanged="TxtDirRetries_TextChanged"/>
-                                        <TextBlock Text="Retry delay (ms):" Style="{StaticResource LabelStyle}" Margin="16,0,8,0"/>
-                                        <TextBox x:Name="TxtDirDelay" Width="80" TextChanged="TxtDirDelay_TextChanged"/>
+                            <!-- Splitter -->
+                            <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch"
+                                          Background="Transparent" Cursor="SizeNS"/>
+
+                            <!-- Step editor -->
+                            <Border Grid.Row="2" Margin="0,4,0,0" Background="{DynamicResource SurfaceBrush}"
+                                    BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" CornerRadius="4"
+                                    Padding="10">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+
+                                        <!-- Step name (all types) -->
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock Text="Step name:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                            <TextBox x:Name="TxtStepName" TextChanged="TxtStepName_TextChanged"/>
+                                        </DockPanel>
+
+                                        <!-- DirectoryCopyStep fields -->
+                                        <StackPanel x:Name="PanelDirCopy" Visibility="Collapsed">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Source:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtDirSource" TextChanged="TxtDirSource_TextChanged"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Destination:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtDirDest" TextChanged="TxtDirDest_TextChanged"/>
+                                            </DockPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                <TextBlock Text="Max retries:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtDirRetries" Width="60" TextChanged="TxtDirRetries_TextChanged"/>
+                                                <TextBlock Text="Retry delay (ms):" Style="{StaticResource LabelStyle}" Margin="16,0,8,0"/>
+                                                <TextBox x:Name="TxtDirDelay" Width="80" TextChanged="TxtDirDelay_TextChanged"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="ChkDirSkip" Content="Skip existing files"
+                                                      Checked="ChkDirSkip_Changed" Unchecked="ChkDirSkip_Changed"/>
+                                        </StackPanel>
+
+                                        <!-- FileListCopyStep fields -->
+                                        <StackPanel x:Name="PanelFileList" Visibility="Collapsed">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Base path:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtFlBasePath" TextChanged="TxtFlBasePath_TextChanged"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Destination:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtFlDest" TextChanged="TxtFlDest_TextChanged"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Files (one per line):" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtFlFiles" MinHeight="60" AcceptsReturn="True"
+                                                         VerticalScrollBarVisibility="Auto"
+                                                         TextChanged="TxtFlFiles_TextChanged"/>
+                                            </DockPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                <TextBlock Text="Max retries:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtFlRetries" Width="60" TextChanged="TxtFlRetries_TextChanged"/>
+                                                <TextBlock Text="Retry delay (ms):" Style="{StaticResource LabelStyle}" Margin="16,0,8,0"/>
+                                                <TextBox x:Name="TxtFlDelay" Width="80" TextChanged="TxtFlDelay_TextChanged"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="ChkFlSkip" Content="Skip existing files"
+                                                      Checked="ChkFlSkip_Changed" Unchecked="ChkFlSkip_Changed"/>
+                                        </StackPanel>
+
+                                        <!-- TerminalCommandStep fields -->
+                                        <StackPanel x:Name="PanelCommand" Visibility="Collapsed">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Command:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                                <TextBox x:Name="TxtCommand" TextChanged="TxtCommand_TextChanged"/>
+                                            </DockPanel>
+                                        </StackPanel>
+
+                                        <!-- Placeholder when nothing is selected -->
+                                        <TextBlock x:Name="TxtNoStep" Text="Select a step to edit its properties."
+                                                   Foreground="{DynamicResource SubtextBrush}" FontStyle="Italic"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="ChkDirSkip" Content="Skip existing files"
-                                              Foreground="{DynamicResource TextBrush}"
-                                              Checked="ChkDirSkip_Changed" Unchecked="ChkDirSkip_Changed"/>
-                                </StackPanel>
-
-                                <!-- FileListCopyStep fields -->
-                                <StackPanel x:Name="PanelFileList" Visibility="Collapsed">
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Base path:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtFlBasePath" TextChanged="TxtFlBasePath_TextChanged"/>
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Destination:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtFlDest" TextChanged="TxtFlDest_TextChanged"/>
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Files (one per line):" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtFlFiles" Height="72" AcceptsReturn="True"
-                                                 VerticalScrollBarVisibility="Auto"
-                                                 TextChanged="TxtFlFiles_TextChanged"/>
-                                    </DockPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                        <TextBlock Text="Max retries:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtFlRetries" Width="60" TextChanged="TxtFlRetries_TextChanged"/>
-                                        <TextBlock Text="Retry delay (ms):" Style="{StaticResource LabelStyle}" Margin="16,0,8,0"/>
-                                        <TextBox x:Name="TxtFlDelay" Width="80" TextChanged="TxtFlDelay_TextChanged"/>
-                                    </StackPanel>
-                                    <CheckBox x:Name="ChkFlSkip" Content="Skip existing files"
-                                              Foreground="{DynamicResource TextBrush}"
-                                              Checked="ChkFlSkip_Changed" Unchecked="ChkFlSkip_Changed"/>
-                                </StackPanel>
-
-                                <!-- TerminalCommandStep fields -->
-                                <StackPanel x:Name="PanelCommand" Visibility="Collapsed">
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Command:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                        <TextBox x:Name="TxtCommand" TextChanged="TxtCommand_TextChanged"/>
-                                    </DockPanel>
-                                </StackPanel>
-
-                                <!-- Placeholder when nothing is selected -->
-                                <TextBlock x:Name="TxtNoStep" Text="Select a step to edit its properties."
-                                           Foreground="{DynamicResource SubtextBrush}" FontStyle="Italic"/>
-                            </StackPanel>
-                        </Border>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
             </TabItem>
