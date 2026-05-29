@@ -36,23 +36,12 @@ public class DeployService
             _log($"  ✘ PsExec not available: {ex.Message}");
         }
 
-        foreach (var agent in cluster.Agents.Where(a => a.Enabled))
+        foreach (var agent in cluster.Agents)
         {
             _log($"Checking agent '{agent.Hostname}' ...");
 
-            var uncRoot = $@"\\{agent.Hostname}";
-            try
-            {
-                var exists = Directory.Exists(uncRoot);
-                _log(exists ? $"  ✔ UNC path {uncRoot} reachable." : $"  ⚠ UNC path {uncRoot} not found (may be OK if no root share).");
-            }
-            catch (Exception ex)
-            {
-                _log($"  ✘ Cannot reach {uncRoot}: {ex.Message}");
-            }
-
             // Check write access for file copy steps across all actions
-            var destPaths = _appConfig.Actions.Where(a => a.Enabled).SelectMany(a => a.Steps)
+            var destPaths = _appConfig.Actions.SelectMany(a => a.Steps)
                 .Select<ActionStep, string?>(s => s switch
                 {
                     DirectoryCopyStep dcs => dcs.ResolvedDestination(agent),
