@@ -320,6 +320,19 @@ public partial class MainWindow : Window
 
     private void AgentToggle_Changed(object sender, RoutedEventArgs e) => SaveLastAgents();
 
+    private void BtnAgentSelectAll_Click(object sender, RoutedEventArgs e) => SetAllAgents(true);
+    private void BtnAgentSelectNone_Click(object sender, RoutedEventArgs e) => SetAllAgents(false);
+
+    private void SetAllAgents(bool enabled)
+    {
+        if (_selectedCluster is null) return;
+        foreach (var agent in _selectedCluster.Agents)
+            agent.Enabled = enabled;
+        AgentList.ItemsSource = null;
+        AgentList.ItemsSource = _selectedCluster.Agents;
+        SaveLastAgents();
+    }
+
     private void BtnClearLog_Click(object sender, RoutedEventArgs e)
     {
         OutputLog.Clear();

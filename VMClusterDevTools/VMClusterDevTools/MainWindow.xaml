@@ -273,7 +273,16 @@
                     <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4" MinWidth="160"/>
                 </GroupBox>
 
-                <GroupBox Grid.Column="1" Header="Agents">
+                <GroupBox Grid.Column="1">
+                    <GroupBox.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Agents" VerticalAlignment="Center"/>
+                            <Button Content="All" Margin="8,0,4,0" Padding="5,1" FontSize="11"
+                                    Click="BtnAgentSelectAll_Click"/>
+                            <Button Content="None" Padding="5,1" FontSize="11"
+                                    Click="BtnAgentSelectNone_Click"/>
+                        </StackPanel>
+                    </GroupBox.Header>
                     <ItemsControl x:Name="AgentList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
