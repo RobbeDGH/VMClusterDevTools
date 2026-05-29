@@ -1,7 +1,7 @@
 <Window x:Class="VMClusterDevTools.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Width="860" Height="620"
+        Title="Settings" Width="1000" Height="720"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize" MinWidth="600" MinHeight="480"
         Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}">
 
@@ -294,9 +294,9 @@
                         <!-- Step list + splitter + editor in a sub-grid so buttons are unaffected -->
                         <Grid Grid.Row="2">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="2*" MinHeight="50"/>
-                                <RowDefinition Height="6"/>
-                                <RowDefinition Height="*" MinHeight="80"/>
+                                <RowDefinition Height="*" MinHeight="50"/>
+                                    <RowDefinition Height="6"/>
+                                    <RowDefinition Height="2*" MinHeight="80"/>
                             </Grid.RowDefinitions>
 
                             <!-- Step list -->
