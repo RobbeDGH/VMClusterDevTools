@@ -16,15 +16,6 @@
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <!-- GroupBox style -->
-        <Style TargetType="GroupBox">
-            <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="Padding" Value="6"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
-        </Style>
-
         <!-- Button style -->
         <Style TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
@@ -263,44 +254,53 @@
             </Grid.RowDefinitions>
 
             <!-- Cluster + Agents side by side -->
-            <Grid Grid.Row="0">
+            <Grid Grid.Row="0" Margin="0,0,0,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <GroupBox Grid.Column="0" Header="Cluster" Margin="0,0,8,8">
-                    <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name" SelectionChanged="ClusterSelector_SelectionChanged" Margin="4" MinWidth="160"/>
-                </GroupBox>
+                <!-- Cluster -->
+                <StackPanel Grid.Column="0" Margin="0,0,40,0">
+                    <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                               Foreground="{DynamicResource SubtextBrush}"/>
+                    <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name"
+                              SelectionChanged="ClusterSelector_SelectionChanged" MinWidth="160"/>
+                </StackPanel>
 
-                <GroupBox Grid.Column="1">
-                    <GroupBox.Header>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Agents" VerticalAlignment="Center"/>
-                            <Button Content="All" Margin="8,0,4,0" Padding="5,1" FontSize="11"
+                <!-- Agents -->
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="Agents" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                               Foreground="{DynamicResource SubtextBrush}"/>
+                    <DockPanel>
+                        <!-- All / None stacked on the left, each ~half the chip height -->
+                        <StackPanel DockPanel.Dock="Left" Margin="0,3,8,0" Width="38">
+                            <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
                                     Click="BtnAgentSelectAll_Click"/>
-                            <Button Content="None" Padding="5,1" FontSize="11"
+                            <Button Content="None" Height="14" Padding="0" FontSize="10"
                                     Click="BtnAgentSelectNone_Click"/>
                         </StackPanel>
-                    </GroupBox.Header>
-                    <ItemsControl x:Name="AgentList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
-                                              Checked="AgentToggle_Changed" Unchecked="AgentToggle_Changed"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </GroupBox>
+                        <ItemsControl x:Name="AgentList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                                  Checked="AgentToggle_Changed" Unchecked="AgentToggle_Changed"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </DockPanel>
+                </StackPanel>
             </Grid>
 
             <!-- Actions -->
-            <GroupBox Grid.Row="1" Header="Actions">
+            <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                <TextBlock Text="Actions" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                           Foreground="{DynamicResource SubtextBrush}"/>
                 <ItemsControl x:Name="ActionList">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -314,7 +314,7 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
-            </GroupBox>
+            </StackPanel>
 
             <!-- Output Log -->
             <Grid Grid.Row="2">
