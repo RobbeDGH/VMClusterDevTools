@@ -100,9 +100,12 @@ public class DeployService
     {
         var enabledAgents = agents.Where(a => a.Enabled).ToList();
         var totalAgents = enabledAgents.Count;
+        var enabledActions = actions.Where(a => a.Enabled).ToList();
+        var totalActions = enabledActions.Count;
 
-        foreach (var action in actions.Where(a => a.Enabled))
+        for (int acti = 0; acti < totalActions; acti++)
         {
+            var action = enabledActions[acti];
             _log("");
             _log($"┌─ Action: {action.Name}");
             var totalSteps = action.Steps.Count;
@@ -117,7 +120,9 @@ public class DeployService
                 {
                     var step = action.Steps[si];
                     ct.ThrowIfCancellationRequested();
-                    _setStatus?.Invoke($"Agent {ai + 1}/{totalAgents}: {agent.Hostname}  |  Step {si + 1}/{totalSteps}: {step.Name}", "SubtextBrush");
+                    _setStatus?.Invoke(
+                        $"Action {acti + 1}/{totalActions}: {action.Name}  │  Agent {ai + 1}/{totalAgents}: {agent.Hostname}  │  Step {si + 1}/{totalSteps}: {step.Name}",
+                        "SubtextBrush");
                     _log($"│  ├─ Step [{si + 1}/{totalSteps}]: {step.Name}");
 
                     switch (step)
