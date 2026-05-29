@@ -318,6 +318,18 @@ public partial class MainWindow : Window
 
     private void ActionToggle_Changed(object sender, RoutedEventArgs e) => SaveLastActions();
 
+    private void BtnActionSelectAll_Click(object sender, RoutedEventArgs e) => SetAllActions(true);
+    private void BtnActionSelectNone_Click(object sender, RoutedEventArgs e) => SetAllActions(false);
+
+    private void SetAllActions(bool enabled)
+    {
+        foreach (var action in _appConfig.Actions)
+            action.Enabled = enabled;
+        ActionList.ItemsSource = null;
+        ActionList.ItemsSource = _appConfig.Actions;
+        SaveLastActions();
+    }
+
     private void AgentToggle_Changed(object sender, RoutedEventArgs e) => SaveLastAgents();
 
     private void BtnAgentSelectAll_Click(object sender, RoutedEventArgs e) => SetAllAgents(true);

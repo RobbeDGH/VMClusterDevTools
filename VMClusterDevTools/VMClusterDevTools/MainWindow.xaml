@@ -301,19 +301,28 @@
             <StackPanel Grid.Row="1" Margin="0,0,0,8">
                 <TextBlock Text="Actions" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
                            Foreground="{DynamicResource SubtextBrush}"/>
-                <ItemsControl x:Name="ActionList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
-                                          Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                <DockPanel>
+                    <!-- All / None stacked on the left -->
+                    <StackPanel DockPanel.Dock="Left" Margin="0,3,8,0" Width="38">
+                        <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
+                                Click="BtnActionSelectAll_Click"/>
+                        <Button Content="None" Height="14" Padding="0" FontSize="10"
+                                Click="BtnActionSelectNone_Click"/>
+                    </StackPanel>
+                    <ItemsControl x:Name="ActionList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                              Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </DockPanel>
             </StackPanel>
 
             <!-- Output Log -->
