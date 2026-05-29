@@ -6,14 +6,6 @@
         Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}">
 
     <Window.Resources>
-        <Style TargetType="GroupBox">
-            <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="Padding" Value="6"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
-        </Style>
-
         <Style TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -177,21 +169,23 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- PsExec Path -->
-        <GroupBox Grid.Row="0" Header="PsExec">
-            <DockPanel>
-                <Button Content="Browse" DockPanel.Dock="Right" Margin="8,0,0,0" Click="BtnBrowsePsExec_Click"/>
-                <TextBox x:Name="TxtPsExecPath"/>
-            </DockPanel>
-        </GroupBox>
-
         <!-- Tabs -->
-        <TabControl Grid.Row="1" Margin="0,4,0,0">
+        <TabControl Grid.Row="0">
+
+            <!-- ── General ── -->
+            <TabItem Header="General">
+                <StackPanel Margin="0,12,0,0">
+                    <TextBlock Text="PsExec path" Style="{StaticResource LabelStyle}" Margin="0,0,0,6"/>
+                    <DockPanel>
+                        <Button Content="Browse" DockPanel.Dock="Right" Margin="8,0,0,0" Click="BtnBrowsePsExec_Click"/>
+                        <TextBox x:Name="TxtPsExecPath"/>
+                    </DockPanel>
+                </StackPanel>
+            </TabItem>
 
             <!-- ── Clusters & Agents ── -->
             <TabItem Header="Clusters">
@@ -388,7 +382,7 @@
         </TabControl>
 
         <!-- Save / Cancel -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
             <Button Content="Cancel" Width="90" Margin="0,0,8,0" Click="BtnCancel_Click"/>
             <Button Content="Save" Width="90"
                     Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"

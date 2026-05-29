@@ -169,6 +169,9 @@ public partial class SettingsWindow : Window
         {
             TxtActionName.Text = action!.Name;
             StepList.ItemsSource = action.Steps;
+            // Auto-select the first step in the chain
+            if (action.Steps.Count > 0)
+                StepList.SelectedIndex = 0;
         }
         else
         {
