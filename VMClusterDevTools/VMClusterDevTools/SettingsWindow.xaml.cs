@@ -51,9 +51,12 @@ public partial class SettingsWindow : Window
         TxtPsExecPath.Text = config.PsExecPath;
         ClusterList.ItemsSource = _clusters;
         ActionList.ItemsSource = _actions;
+        if (_clusters.Count > 0)
+            ClusterList.SelectedIndex = 0;
         UpdateAgentPanel();
         UpdateActionDetail();
         UpdateStepEditor();
+        UpdatePsExecStatus();
     }
 
     // ── Action clone helper ───────────────────────────────────────────────────
@@ -377,6 +380,33 @@ public partial class SettingsWindow : Window
         };
         if (dlg.ShowDialog(this) == true)
             TxtPsExecPath.Text = dlg.FileName;
+    }
+
+    private void TxtPsExecPath_TextChanged(object sender, TextChangedEventArgs e) => UpdatePsExecStatus();
+
+    private void UpdatePsExecStatus()
+    {
+        if (PsExecStatus is null) return;
+
+        var path = TxtPsExecPath.Text.Trim();
+        bool exists = false;
+        try
+        {
+            // Direct path, or resolve a bare executable name against PATH
+            exists = File.Exists(path) ||
+                     (!path.Contains(Path.DirectorySeparatorChar) &&
+                      !path.Contains(Path.AltDirectorySeparatorChar) &&
+                      (Environment.GetEnvironmentVariable("PATH") ?? "")
+                          .Split(Path.PathSeparator)
+                          .Any(dir => File.Exists(Path.Combine(dir, path)) ||
+                                      File.Exists(Path.Combine(dir, path + ".exe"))));
+        }
+        catch { exists = false; }
+
+        PsExecStatus.Text = exists ? "\u2714" : "\u2718";
+        PsExecStatus.ToolTip = exists ? "File found" : "File not found";
+        if (TryFindResource(exists ? "GreenBrush" : "RedBrush") is System.Windows.Media.Brush brush)
+            PsExecStatus.Foreground = brush;
     }
 
     // ── Save / Cancel ──────────────────────────────────────────────────────────

@@ -182,7 +182,9 @@
                     <TextBlock Text="PsExec path" Style="{StaticResource LabelStyle}" Margin="0,0,0,6"/>
                     <DockPanel>
                         <Button Content="Browse" DockPanel.Dock="Right" Margin="8,0,0,0" Click="BtnBrowsePsExec_Click"/>
-                        <TextBox x:Name="TxtPsExecPath"/>
+                        <TextBlock x:Name="PsExecStatus" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                   Margin="8,0,0,0" FontSize="16" FontWeight="Bold"/>
+                        <TextBox x:Name="TxtPsExecPath" TextChanged="TxtPsExecPath_TextChanged"/>
                     </DockPanel>
                 </StackPanel>
             </TabItem>
