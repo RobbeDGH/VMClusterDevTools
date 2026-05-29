@@ -330,7 +330,8 @@
                     <ItemsControl x:Name="AgentList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"/>
+                                <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                              Checked="AgentToggle_Changed" Unchecked="AgentToggle_Changed"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                         <ItemsControl.ItemsPanel>

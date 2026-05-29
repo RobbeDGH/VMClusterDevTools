@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
     private static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
     private static string LastActionsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-actions");
+    private static string LastAgentsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-agents");
     private static string LastThemePath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-theme");
 
     private bool _isDarkTheme = true;
@@ -153,6 +154,10 @@ public partial class MainWindow : Window
         if (ClusterSelector.SelectedItem is Cluster selected)
         {
             _selectedCluster = selected;
+            // Restore persisted enabled state for this cluster's agents
+            var lastAgents = ReadLastAgents(_selectedCluster.Name);
+            foreach (var agent in _selectedCluster.Agents)
+                agent.Enabled = lastAgents.Count == 0 || lastAgents.Contains(agent.Hostname);
             AgentList.ItemsSource = _selectedCluster.Agents;
             SaveLastCluster(_selectedCluster.Name);
         }
@@ -167,6 +172,29 @@ public partial class MainWindow : Window
     private static void SaveLastCluster(string name)
     {
         try { File.WriteAllText(LastClusterPath, name); }
+        catch { /* best effort */ }
+    }
+
+    private static HashSet<string> ReadLastAgents(string clusterName)
+    {
+        var path = LastAgentsPath + "." + clusterName;
+        try
+        {
+            if (!File.Exists(path)) return [];
+            return File.ReadAllLines(path).Where(l => !string.IsNullOrWhiteSpace(l)).ToHashSet();
+        }
+        catch { return []; }
+    }
+
+    private void SaveLastAgents()
+    {
+        if (_selectedCluster is null) return;
+        try
+        {
+            var path = LastAgentsPath + "." + _selectedCluster.Name;
+            var enabled = _selectedCluster.Agents.Where(a => a.Enabled).Select(a => a.Hostname);
+            File.WriteAllLines(path, enabled);
+        }
         catch { /* best effort */ }
     }
 
@@ -286,6 +314,8 @@ public partial class MainWindow : Window
     }
 
     private void ActionToggle_Changed(object sender, RoutedEventArgs e) => SaveLastActions();
+
+    private void AgentToggle_Changed(object sender, RoutedEventArgs e) => SaveLastAgents();
 
     private void BtnClearLog_Click(object sender, RoutedEventArgs e)
     {

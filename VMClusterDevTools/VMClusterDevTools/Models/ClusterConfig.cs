@@ -41,6 +41,7 @@ public class Cluster
 public class Agent
 {
     public string Hostname { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool Enabled { get; set; } = true;
 }
 
