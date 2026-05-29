@@ -54,9 +54,12 @@ public partial class MainWindow : Window
         var dict = new ResourceDictionary { Source = uri };
 
         var appDicts = Application.Current.Resources.MergedDictionaries;
-        // Replace the first merged dictionary (the theme one)
-        if (appDicts.Count > 0)
-            appDicts[0] = dict;
+        // Replace whichever dictionary is currently a theme (Dark/Light), leaving Shared.xaml untouched
+        var existing = appDicts.FirstOrDefault(d =>
+            d.Source?.OriginalString.Contains("Dark") == true ||
+            d.Source?.OriginalString.Contains("Light") == true);
+        if (existing is not null)
+            appDicts[appDicts.IndexOf(existing)] = dict;
         else
             appDicts.Add(dict);
 
