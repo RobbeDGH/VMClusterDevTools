@@ -68,6 +68,13 @@ public partial class MainWindow : Window
         SaveLastTheme(theme);
     }
 
+    private void BtnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SettingsWindow(_appConfig, ConfigPath) { Owner = this };
+        if (dlg.ShowDialog() == true)
+            LoadConfig();
+    }
+
     private void BtnTheme_Click(object sender, RoutedEventArgs e)
         => ApplyTheme(_isDarkTheme ? "light" : "dark");
 

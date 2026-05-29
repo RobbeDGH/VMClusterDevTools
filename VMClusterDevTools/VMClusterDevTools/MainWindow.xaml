@@ -280,6 +280,11 @@
             </StackPanel>
             <!-- Right-side caption controls -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BtnSettings"
+                        Content="⚙" FontSize="15" Width="34"
+                        Style="{StaticResource CaptionButtonStyle}"
+                        Click="BtnSettings_Click" ToolTip="Settings"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <Button x:Name="BtnTheme"
                         Content="☀" FontSize="14" Width="34"
                         Style="{StaticResource CaptionButtonStyle}"
