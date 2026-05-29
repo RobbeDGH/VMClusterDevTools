@@ -117,7 +117,7 @@ public class DeployService
                 {
                     var step = action.Steps[si];
                     ct.ThrowIfCancellationRequested();
-                    _setStatus?.Invoke($"Agent {ai + 1}/{totalAgents}: {agent.Hostname}  |  Step {si + 1}/{totalSteps}: {step.Name}", "#bac2de");
+                    _setStatus?.Invoke($"Agent {ai + 1}/{totalAgents}: {agent.Hostname}  |  Step {si + 1}/{totalSteps}: {step.Name}", "SubtextBrush");
                     _log($"│  ├─ Step [{si + 1}/{totalSteps}]: {step.Name}");
 
                     switch (step)

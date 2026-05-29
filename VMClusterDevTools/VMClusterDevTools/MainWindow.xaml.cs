@@ -195,17 +195,17 @@ public partial class MainWindow : Window
         OutputLog.ScrollToEnd();
     }
 
-    private void SetStatus(string text, string color = "#bac2de")
+    private void SetStatus(string text, string brushKey = "SubtextBrush")
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.Invoke(() => SetStatus(text, color));
+            Dispatcher.Invoke(() => SetStatus(text, brushKey));
             return;
         }
 
         StatusText.Text = text;
-        StatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+        if (TryFindResource(brushKey) is System.Windows.Media.Brush brush)
+            StatusText.Foreground = brush;
     }
 
     private void SetBusy(bool busy)
@@ -254,17 +254,17 @@ public partial class MainWindow : Window
         try
         {
             await Task.Run(() => service.ExecuteAsync(_appConfig.Actions, _selectedCluster.Agents, _cts.Token));
-            SetStatus("✔ Completed successfully", "#a6e3a1");
+            SetStatus("✔ Completed successfully", "GreenBrush");
         }
         catch (OperationCanceledException)
         {
             Log("Execution cancelled.");
-            SetStatus("Cancelled", "#fab387");
+            SetStatus("Cancelled", "OrangeBrush");
         }
         catch (Exception ex)
         {
             Log($"Execution error: {ex.Message}");
-            SetStatus($"✘ Failed: {ex.Message}", "#f38ba8");
+            SetStatus($"✘ Failed: {ex.Message}", "RedBrush");
         }
         finally
         {
