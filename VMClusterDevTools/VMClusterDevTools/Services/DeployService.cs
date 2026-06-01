@@ -253,10 +253,22 @@ public class DeployService
         if (!string.IsNullOrWhiteSpace(output))
         {
             foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (IsPsExecBannerLine(line)) continue;
                 _log($"│  │    {line}");
+            }
         }
         _log($"│  │    Exit code: {exitCode}");
     }
+
+    private static bool IsPsExecBannerLine(string line) =>
+        line.StartsWith("PsExec v", StringComparison.OrdinalIgnoreCase) ||
+        line.StartsWith("Copyright (C)", StringComparison.OrdinalIgnoreCase) ||
+        line.StartsWith("Sysinternals -", StringComparison.OrdinalIgnoreCase) ||
+        line.StartsWith("Starting PSEXESVC service on", StringComparison.OrdinalIgnoreCase) ||
+        line.StartsWith("Copying authentication key to", StringComparison.OrdinalIgnoreCase) ||
+        line.StartsWith("Connecting to", StringComparison.OrdinalIgnoreCase) ||
+        line.StartsWith("Connecting with PsExec service on", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<(int ExitCode, string Output)> RunProcessAsync(string fileName, string arguments, CancellationToken ct)
     {
