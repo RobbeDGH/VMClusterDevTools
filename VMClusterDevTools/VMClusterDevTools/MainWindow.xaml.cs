@@ -615,18 +615,18 @@ public partial class MainWindow : Window
         {
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             {
-                ShowLogPreview(path);
+                try
+                {
+                    Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    Log($"Failed to open log file: {ex.Message}");
+                }
                 return;
             }
 
-            try
-            {
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                Log($"Failed to open log file: {ex.Message}");
-            }
+            ShowLogPreview(path);
         }
     }
 
