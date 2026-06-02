@@ -358,6 +358,9 @@ public partial class MainWindow : Window
 
     private static readonly (string Category, string FileName, string PathTemplate)[] LogFiles =
     [
+        ("Folders", "Logging",                      @"\\{agent}\Skyline DataMiner\Logging\"),
+        ("Folders", "DxMs (Data)",                  @"\\{agent}\DxMs (Data)\"),
+
         ("Native", "SLErrors.txt",                  @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt"),
         ("Native", "SLWatchdog2.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt"),
         ("Native", "SLDataMiner.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt"),
@@ -369,10 +372,10 @@ public partial class MainWindow : Window
         ("Managed", "SLDBConnection.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt"),
         ("Managed", "SLCloudStorage.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt"),
 
-        ("DxM",    "SLOrchestrator.txt",            @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt"),
-        ("DxM",    "StorageModule.txt",             @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt"),
-        ("DxM",    "NodeRecovery.txt",              @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt"),
-        ("DxM",    "SLAPIGateway.txt",                @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt"),
+        ("DxMs",    "SLOrchestrator.txt",            @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt"),
+        ("DxMs",    "StorageModule.txt",             @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt"),
+        ("DxMs",    "NodeRecovery.txt",              @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt"),
+        ("DxMs",    "SLAPIGateway.txt",              @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt"),
     ];
 
     private void SyncLogSelectors()
@@ -477,18 +480,13 @@ public partial class MainWindow : Window
             // File buttons stacked vertically
             var stack = new StackPanel { Margin = new Thickness(0, 0, 32, 0) };
 
+            bool isFolder = group.Key == "Folders";
+
             foreach (var (_, fileName, template) in group)
             {
                 var resolvedPath = template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
                 bool exists = false;
-                try { exists = File.Exists(resolvedPath); } catch { }
-
-                // Derive _BAK path: SLNet.txt -> SLNet_BAK.txt
-                var bakPath = System.IO.Path.Combine(
-                    System.IO.Path.GetDirectoryName(resolvedPath) ?? "",
-                    System.IO.Path.GetFileNameWithoutExtension(resolvedPath) + "_BAK" + System.IO.Path.GetExtension(resolvedPath));
-                bool bakExists = false;
-                try { bakExists = File.Exists(bakPath); } catch { }
+                try { exists = isFolder ? Directory.Exists(resolvedPath) : File.Exists(resolvedPath); } catch { }
 
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
 
@@ -523,69 +521,79 @@ public partial class MainWindow : Window
                 });
 
                 btn.Content = sp;
-                btn.Click += LogFileButton_Click;
+                btn.Click += isFolder ? LogFolderButton_Click : LogFileButton_Click;
                 btn.IsEnabled = exists;
                 row.Children.Add(btn);
 
-                if (bakExists)
+                if (!isFolder)
                 {
-                    var bakBtn = new Button
-                    {
-                        Content = "BAK",
-                        Margin = new Thickness(4, 2, 0, 2),
-                        Padding = new Thickness(6, 4, 6, 4),
-                        FontSize = 10,
-                        Cursor = System.Windows.Input.Cursors.Hand,
-                        Tag = bakPath,
-                        ToolTip = bakPath,
-                        Foreground = (Brush)FindResource("SubtextBrush"),
-                    };
-                    bakBtn.Click += LogFileButton_Click;
-                    row.Children.Add(bakBtn);
-                }
+                    // Derive _BAK path: SLNet.txt -> SLNet_BAK.txt
+                    var bakPath = System.IO.Path.Combine(
+                        System.IO.Path.GetDirectoryName(resolvedPath) ?? "",
+                        System.IO.Path.GetFileNameWithoutExtension(resolvedPath) + "_BAK" + System.IO.Path.GetExtension(resolvedPath));
+                    bool bakExists = false;
+                    try { bakExists = File.Exists(bakPath); } catch { }
 
-                // Discover rollover files: SLNet0.txt, SLNet1.txt, SLAPIGateway_001.txt, etc.
-                var dir = System.IO.Path.GetDirectoryName(resolvedPath) ?? "";
-                var baseName = System.IO.Path.GetFileNameWithoutExtension(resolvedPath);
-                var ext = System.IO.Path.GetExtension(resolvedPath);
-                try
-                {
-                    if (Directory.Exists(dir))
+                    if (bakExists)
                     {
-                        var rolloverFiles = Directory.GetFiles(dir, baseName + "*" + ext)
-                            .Where(f =>
-                            {
-                                var fn = System.IO.Path.GetFileNameWithoutExtension(f);
-                                if (fn == baseName || fn == baseName + "_BAK") return false;
-                                var suffix = fn[baseName.Length..];
-                                // Match patterns: "0", "1", "_001", "_002", etc.
-                                return suffix.TrimStart('_').All(char.IsDigit) && suffix.TrimStart('_').Length > 0;
-                            })
-                            .OrderBy(f => f)
-                            .ToList();
-
-                        foreach (var rollover in rolloverFiles)
+                        var bakBtn = new Button
                         {
-                            var rolloverName = System.IO.Path.GetFileNameWithoutExtension(rollover);
-                            var label = rolloverName[baseName.Length..].TrimStart('_'); // e.g. "0", "001"
+                            Content = "BAK",
+                            Margin = new Thickness(4, 2, 0, 2),
+                            Padding = new Thickness(6, 4, 6, 4),
+                            FontSize = 10,
+                            Cursor = System.Windows.Input.Cursors.Hand,
+                            Tag = bakPath,
+                            ToolTip = bakPath,
+                            Foreground = (Brush)FindResource("SubtextBrush"),
+                        };
+                        bakBtn.Click += LogFileButton_Click;
+                        row.Children.Add(bakBtn);
+                    }
 
-                            var rollBtn = new Button
+                    // Discover rollover files: SLNet0.txt, SLNet1.txt, SLAPIGateway_001.txt, etc.
+                    var dir = System.IO.Path.GetDirectoryName(resolvedPath) ?? "";
+                    var baseName = System.IO.Path.GetFileNameWithoutExtension(resolvedPath);
+                    var ext = System.IO.Path.GetExtension(resolvedPath);
+                    try
+                    {
+                        if (Directory.Exists(dir))
+                        {
+                            var rolloverFiles = Directory.GetFiles(dir, baseName + "*" + ext)
+                                .Where(f =>
+                                {
+                                    var fn = System.IO.Path.GetFileNameWithoutExtension(f);
+                                    if (fn == baseName || fn == baseName + "_BAK") return false;
+                                    var suffix = fn[baseName.Length..];
+                                    // Match patterns: "0", "1", "_001", "_002", etc.
+                                    return suffix.TrimStart('_').All(char.IsDigit) && suffix.TrimStart('_').Length > 0;
+                                })
+                                .OrderBy(f => f)
+                                .ToList();
+
+                            foreach (var rollover in rolloverFiles)
                             {
-                                Content = label,
-                                Margin = new Thickness(4, 2, 0, 2),
-                                Padding = new Thickness(6, 4, 6, 4),
-                                FontSize = 10,
-                                Cursor = System.Windows.Input.Cursors.Hand,
-                                Tag = rollover,
-                                ToolTip = rollover,
-                                Foreground = (Brush)FindResource("SubtextBrush"),
-                            };
-                            rollBtn.Click += LogFileButton_Click;
-                            row.Children.Add(rollBtn);
+                                var rolloverName = System.IO.Path.GetFileNameWithoutExtension(rollover);
+                                var label = rolloverName[baseName.Length..].TrimStart('_'); // e.g. "0", "001"
+
+                                var rollBtn = new Button
+                                {
+                                    Content = label,
+                                    Margin = new Thickness(4, 2, 0, 2),
+                                    Padding = new Thickness(6, 4, 6, 4),
+                                    FontSize = 10,
+                                    Cursor = System.Windows.Input.Cursors.Hand,
+                                    Tag = rollover,
+                                    ToolTip = rollover,
+                                    Foreground = (Brush)FindResource("SubtextBrush"),
+                                };
+                                rollBtn.Click += LogFileButton_Click;
+                                row.Children.Add(rollBtn);
+                            }
                         }
                     }
+                    catch { /* UNC path may be unreachable */ }
                 }
-                catch { /* UNC path may be unreachable */ }
 
                 stack.Children.Add(row);
             }
@@ -609,6 +617,21 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 Log($"Failed to open log file: {ex.Message}");
+            }
+        }
+    }
+
+    private void LogFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path })
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", path));
+            }
+            catch (Exception ex)
+            {
+                Log($"Failed to open folder: {ex.Message}");
             }
         }
     }
