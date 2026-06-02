@@ -359,11 +359,20 @@ public partial class MainWindow : Window
     private static readonly (string Category, string FileName, string PathTemplate)[] LogFiles =
     [
         ("Native", "SLErrors.txt",                  @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt"),
+        ("Native", "SLWatchdog2.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt"),
         ("Native", "SLDataMiner.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt"),
+        ("Native", "SLDMS.txt",                     @"\\{agent}\Skyline DataMiner\Logging\SLDMS.txt"),
+        ("Native", "SLElement.txt",                 @"\\{agent}\Skyline DataMiner\Logging\SLElement.txt"),
+        ("Native", "SLSwarming.txt",                @"\\{agent}\Skyline DataMiner\Logging\SLSwarming.txt"),
+
         ("Managed", "SLNet.txt",                    @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt"),
         ("Managed", "SLDBConnection.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt"),
+        ("Managed", "SLCloudStorage.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt"),
+
         ("DxM",    "SLOrchestrator.txt",            @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt"),
-        ("DxM",    "DataMiner StorageModule.txt",   @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt"),
+        ("DxM",    "StorageModule.txt",             @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt"),
+        ("DxM",    "NodeRecovery.txt",              @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt"),
+        ("DxM",    "APIGateway.txt",                @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt"),
     ];
 
     private void SyncLogSelectors()
