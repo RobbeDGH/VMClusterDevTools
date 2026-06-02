@@ -297,16 +297,46 @@
                 </Grid>
             </Border>
 
-            <!-- Logs Page (placeholder) -->
+            <!-- Logs Page -->
             <Border x:Name="LogsPage" Padding="12" Background="{DynamicResource WindowBg}" Visibility="Collapsed">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <Path Width="48" Height="48" Stretch="Uniform" Fill="{DynamicResource SubtextBrush}" Opacity="0.4" Margin="0,0,0,12"
-                          Data="M3 1C2.45 1 2 1.45 2 2V14C2 14.55 2.45 15 3 15H13C13.55 15 14 14.55 14 14V5L10 1H3Z M3 2H9V6H13V14H3V2Z M10 2L13 5H10V2Z M5 8H11V9H5Z M5 10H11V11H5Z M5 12H8V13H5Z"/>
-                    <TextBlock Text="Log Viewer" FontSize="18" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Coming soon" FontSize="13"
-                               Foreground="{DynamicResource SubtextBrush}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                </StackPanel>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Cluster selector -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,40,0">
+                            <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                            <ComboBox x:Name="LogClusterSelector" DisplayMemberPath="Name"
+                                      SelectionChanged="LogClusterSelector_SelectionChanged" MinWidth="160"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Agent" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                            <ItemsControl x:Name="LogAgentSelector">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Log file categories -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="LogFilePanel">
+                            <!-- Populated dynamically -->
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Border>
 
             <!-- Settings Page (host for SettingsView UserControl) -->

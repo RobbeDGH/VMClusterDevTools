@@ -1,8 +1,11 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Media;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 using VMClusterDevTools.Views;
@@ -86,6 +89,9 @@ public partial class MainWindow : Window
 
         if (page == "settings")
             ShowSettingsView();
+
+        if (page == "logs")
+            SyncLogSelectors();
     }
 
     private void NavDeploy_Checked(object sender, RoutedEventArgs e) => NavigateTo("deploy");
@@ -346,5 +352,184 @@ public partial class MainWindow : Window
     {
         OutputLog.Clear();
         SetStatus("");
+    }
+
+    // ── Logs page ─────────────────────────────────────────────────────────────
+
+    private static readonly (string Category, string FileName, string PathTemplate)[] LogFiles =
+    [
+        ("Native", "SLErrors.txt",                  @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt"),
+        ("Native", "SLDataMiner.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt"),
+        ("Managed", "SLNet.txt",                    @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt"),
+        ("Managed", "SLDBConnection.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt"),
+        ("DxM",    "SLOrchestrator.txt",            @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt"),
+        ("DxM",    "DataMiner StorageModule.txt",   @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt"),
+    ];
+
+    private void SyncLogSelectors()
+    {
+        LogClusterSelector.ItemsSource = _appConfig.Clusters;
+        if (_selectedCluster is not null)
+            LogClusterSelector.SelectedItem = _selectedCluster;
+        else if (_appConfig.Clusters.Count > 0)
+            LogClusterSelector.SelectedIndex = 0;
+    }
+
+    private void LogClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LogClusterSelector.SelectedItem is Cluster cluster)
+        {
+            PopulateLogAgentButtons(cluster.Agents);
+            if (cluster.Agents.Count > 0)
+                SelectLogAgent(cluster.Agents[0]);
+            else
+                PopulateLogFiles(null);
+        }
+    }
+
+    private void PopulateLogAgentButtons(List<Agent> agents)
+    {
+        LogAgentSelector.Items.Clear();
+        foreach (var agent in agents)
+        {
+            var tb = new ToggleButton
+            {
+                Content = agent.Hostname,
+                Tag = agent,
+                Style = (Style)FindResource("ToggleChipStyle"),
+            };
+            tb.Checked += LogAgentToggle_Checked;
+            LogAgentSelector.Items.Add(tb);
+        }
+    }
+
+    private void SelectLogAgent(Agent agent)
+    {
+        foreach (var item in LogAgentSelector.Items)
+        {
+            if (item is ToggleButton tb)
+                tb.IsChecked = ReferenceEquals(tb.Tag, agent);
+        }
+        PopulateLogFiles(agent);
+    }
+
+    private void LogAgentToggle_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton clicked) return;
+
+        // Uncheck all others (radio behavior)
+        foreach (var item in LogAgentSelector.Items)
+        {
+            if (item is ToggleButton tb && tb != clicked)
+                tb.IsChecked = false;
+        }
+
+        PopulateLogFiles(clicked.Tag as Agent);
+    }
+
+    private void PopulateLogFiles(Agent? agent)
+    {
+        LogFilePanel.Children.Clear();
+
+        if (agent is null)
+            return;
+
+        // Group by category
+        var categories = LogFiles
+            .GroupBy(l => l.Category)
+            .ToList();
+
+        // Build a wrapping grid: each category is a fixed-width column
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        for (int i = 0; i < categories.Count; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        }
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // header
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // files
+
+        for (int col = 0; col < categories.Count; col++)
+        {
+            var group = categories[col];
+
+            // Category header
+            var header = new TextBlock
+            {
+                Text = group.Key,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 32, 6),
+                Foreground = (Brush)FindResource("TextBrush"),
+            };
+            Grid.SetRow(header, 0);
+            Grid.SetColumn(header, col);
+            grid.Children.Add(header);
+
+            // File buttons stacked vertically
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 32, 0) };
+
+            foreach (var (_, fileName, template) in group)
+            {
+                var resolvedPath = template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
+                bool exists = false;
+                try { exists = File.Exists(resolvedPath); } catch { }
+
+                var btn = new Button
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    HorizontalContentAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 2, 0, 2),
+                    Padding = new Thickness(10, 6, 14, 6),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Tag = resolvedPath,
+                    ToolTip = resolvedPath,
+                };
+
+                var sp = new StackPanel { Orientation = Orientation.Horizontal };
+
+                sp.Children.Add(new TextBlock
+                {
+                    Text = exists ? "\u2714" : "\u2718",
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = (Brush)FindResource(exists ? "GreenBrush" : "RedBrush"),
+                    Margin = new Thickness(0, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+
+                sp.Children.Add(new TextBlock
+                {
+                    Text = fileName,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("TextBrush"),
+                });
+
+                btn.Content = sp;
+                btn.Click += LogFileButton_Click;
+                btn.IsEnabled = exists;
+                stack.Children.Add(btn);
+            }
+
+            Grid.SetRow(stack, 1);
+            Grid.SetColumn(stack, col);
+            grid.Children.Add(stack);
+        }
+
+        LogFilePanel.Children.Add(grid);
+    }
+
+    private void LogFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path })
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Log($"Failed to open log file: {ex.Message}");
+            }
+        }
     }
 }
