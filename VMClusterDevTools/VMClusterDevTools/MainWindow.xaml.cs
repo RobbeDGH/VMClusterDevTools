@@ -483,6 +483,15 @@ public partial class MainWindow : Window
                 bool exists = false;
                 try { exists = File.Exists(resolvedPath); } catch { }
 
+                // Derive _BAK path: SLNet.txt -> SLNet_BAK.txt
+                var bakPath = System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(resolvedPath) ?? "",
+                    System.IO.Path.GetFileNameWithoutExtension(resolvedPath) + "_BAK" + System.IO.Path.GetExtension(resolvedPath));
+                bool bakExists = false;
+                try { bakExists = File.Exists(bakPath); } catch { }
+
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+
                 var btn = new Button
                 {
                     HorizontalAlignment = HorizontalAlignment.Left,
@@ -516,7 +525,26 @@ public partial class MainWindow : Window
                 btn.Content = sp;
                 btn.Click += LogFileButton_Click;
                 btn.IsEnabled = exists;
-                stack.Children.Add(btn);
+                row.Children.Add(btn);
+
+                if (bakExists)
+                {
+                    var bakBtn = new Button
+                    {
+                        Content = "BAK",
+                        Margin = new Thickness(4, 2, 0, 2),
+                        Padding = new Thickness(6, 4, 6, 4),
+                        FontSize = 10,
+                        Cursor = System.Windows.Input.Cursors.Hand,
+                        Tag = bakPath,
+                        ToolTip = bakPath,
+                        Foreground = (Brush)FindResource("SubtextBrush"),
+                    };
+                    bakBtn.Click += LogFileButton_Click;
+                    row.Children.Add(bakBtn);
+                }
+
+                stack.Children.Add(row);
             }
 
             Grid.SetRow(stack, 1);
