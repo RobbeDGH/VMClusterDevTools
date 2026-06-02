@@ -303,6 +303,8 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- Cluster selector -->
@@ -336,6 +338,32 @@
                             <!-- Populated dynamically -->
                         </StackPanel>
                     </ScrollViewer>
+
+                    <!-- Log file preview -->
+                    <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch"
+                                  Background="{DynamicResource Surface2Brush}" Margin="0,4,0,0"
+                                  Visibility="{Binding Visibility, ElementName=LogPreviewBorder}"/>
+                    <Border x:Name="LogPreviewBorder" Grid.Row="3" Visibility="Collapsed"
+                            BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" Margin="0,4,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="6,4">
+                                <TextBlock x:Name="LogPreviewTitle" Foreground="{DynamicResource TextBrush}"
+                                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                                <Button Content="✕" DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                        Padding="6,2" FontSize="10" Click="LogPreviewClose_Click"/>
+                            </DockPanel>
+                            <TextBox x:Name="LogPreviewText" Grid.Row="1" IsReadOnly="True"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     FontFamily="Cascadia Mono,Consolas" FontSize="12"
+                                     TextWrapping="NoWrap" AcceptsReturn="True"
+                                     Background="{DynamicResource LogBg}" Foreground="{DynamicResource LogFg}"
+                                     BorderThickness="0" Padding="6"/>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Border>
 

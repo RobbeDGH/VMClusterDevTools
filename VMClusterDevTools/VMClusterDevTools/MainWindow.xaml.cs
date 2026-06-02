@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using VMClusterDevTools.Models;
@@ -606,10 +607,18 @@ public partial class MainWindow : Window
         LogFilePanel.Children.Add(grid);
     }
 
+    private const int LogPreviewLineCount = 200;
+
     private void LogFileButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string path })
         {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                ShowLogPreview(path);
+                return;
+            }
+
             try
             {
                 Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -619,6 +628,41 @@ public partial class MainWindow : Window
                 Log($"Failed to open log file: {ex.Message}");
             }
         }
+    }
+
+    private void ShowLogPreview(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(fs);
+            var allLines = new List<string>();
+            while (reader.ReadLine() is { } line)
+                allLines.Add(line);
+
+            var lines = allLines.Count > LogPreviewLineCount
+                ? allLines.Skip(allLines.Count - LogPreviewLineCount)
+                : allLines;
+
+            LogPreviewTitle.Text = System.IO.Path.GetFileName(path);
+            LogPreviewText.Text = string.Join(Environment.NewLine, lines);
+            LogPreviewBorder.Visibility = Visibility.Visible;
+                if (LogPreviewBorder.Parent is Grid g && g.RowDefinitions.Count > 3)
+                    g.RowDefinitions[3].Height = new GridLength(1, GridUnitType.Star);
+            LogPreviewText.ScrollToEnd();
+        }
+        catch (Exception ex)
+        {
+            Log($"Failed to preview log file: {ex.Message}");
+        }
+    }
+
+    private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
+    {
+        LogPreviewBorder.Visibility = Visibility.Collapsed;
+        if (LogPreviewBorder.Parent is Grid g && g.RowDefinitions.Count > 3)
+            g.RowDefinitions[3].Height = GridLength.Auto;
+        LogPreviewText.Text = "";
     }
 
     private void LogFolderButton_Click(object sender, RoutedEventArgs e)
