@@ -177,20 +177,20 @@
             <!-- ── General ── -->
             <TabItem Header="General">
                 <StackPanel Margin="0,12,0,0">
-                    <TextBlock Text="PsExec path" Style="{StaticResource LabelStyle}" Margin="0,0,0,6"/>
+                    <!-- Theme toggle -->
+                    <TextBlock Text="Theme" Style="{StaticResource LabelStyle}" Margin="0,0,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BtnThemeToggle" Content="☀ Switch to light mode"
+                                Click="BtnThemeToggle_Click"/>
+                    </StackPanel>
+
+                    <TextBlock Text="PsExec path" Style="{StaticResource LabelStyle}" Margin="0,20,0,6"/>
                     <DockPanel>
                         <Button Content="Browse" DockPanel.Dock="Right" Margin="8,0,0,0" Click="BtnBrowsePsExec_Click"/>
                         <TextBlock x:Name="PsExecStatus" DockPanel.Dock="Right" VerticalAlignment="Center"
                                    Margin="8,0,0,0" FontSize="16" FontWeight="Bold"/>
                         <TextBox x:Name="TxtPsExecPath" TextChanged="TxtPsExecPath_TextChanged"/>
                     </DockPanel>
-
-                    <!-- Theme toggle -->
-                    <TextBlock Text="Theme" Style="{StaticResource LabelStyle}" Margin="0,20,0,6"/>
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="BtnThemeToggle" Content="☀ Switch to light mode"
-                                Click="BtnThemeToggle_Click"/>
-                    </StackPanel>
                 </StackPanel>
             </TabItem>
 
