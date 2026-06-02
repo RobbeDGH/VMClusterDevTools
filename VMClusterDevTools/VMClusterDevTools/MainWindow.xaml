@@ -158,12 +158,14 @@
                     <ToggleButton x:Name="NavDeploy" Style="{StaticResource SidebarButtonStyle}"
                                   IsChecked="True" ToolTip="Deploy"
                                   Checked="NavDeploy_Checked">
-                        <Image Source="{StaticResource DeployIcon}" Width="22" Height="22"/>
+                        <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
+                              Data="M8 0.5C8 0.5 3 3.5 3 9C3 10.5 3.5 11.8 4.2 12.8L2 15L3.5 15L5.3 13.5C6.1 14.1 7 14.5 8 14.5C9 14.5 9.9 14.1 10.7 13.5L12.5 15L14 15L11.8 12.8C12.5 11.8 13 10.5 13 9C13 3.5 8 0.5 8 0.5Z M8 2.5C8 2.5 11 5 11 9C11 10.2 10.6 11.2 10 12C9.4 12.7 8.7 13 8 13C7.3 13 6.6 12.7 6 12C5.4 11.2 5 10.2 5 9C5 5 8 2.5 8 2.5Z M8 6C6.9 6 6 6.9 6 8C6 9.1 6.9 10 8 10C9.1 10 10 9.1 10 8C10 6.9 9.1 6 8 6Z M8 7C8.55 7 9 7.45 9 8C9 8.55 8.55 9 8 9C7.45 9 7 8.55 7 8C7 7.45 7.45 7 8 7Z"/>
                     </ToggleButton>
                     <ToggleButton x:Name="NavLogs" Style="{StaticResource SidebarButtonStyle}"
                                   ToolTip="Logs"
                                   Checked="NavLogs_Checked">
-                        <Image Source="{StaticResource LogsIcon}" Width="22" Height="22"/>
+                        <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
+                              Data="M3 1C2.45 1 2 1.45 2 2V14C2 14.55 2.45 15 3 15H13C13.55 15 14 14.55 14 14V5L10 1H3Z M3 2H9V6H13V14H3V2Z M10 2L13 5H10V2Z M5 8H11V9H5Z M5 10H11V11H5Z M5 12H8V13H5Z"/>
                     </ToggleButton>
                 </StackPanel>
                 <!-- Bottom icons -->
@@ -171,7 +173,8 @@
                     <ToggleButton x:Name="NavSettings" Style="{StaticResource SidebarButtonStyle}"
                                   ToolTip="Settings"
                                   Checked="NavSettings_Checked">
-                        <Image Source="{StaticResource SettingsIcon}" Width="22" Height="22"/>
+                        <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
+                              Data="M6.5 0.5L6.2 2.3C5.7 2.5 5.2 2.7 4.8 3L3.1 2.2L1.6 4.8L3.1 5.9C3 6.3 3 6.7 3.1 7.1L1.6 8.2L3.1 10.8L4.8 10C5.2 10.3 5.7 10.5 6.2 10.7L6.5 12.5H9.5L9.8 10.7C10.3 10.5 10.8 10.3 11.2 10L12.9 10.8L14.4 8.2L12.9 7.1C13 6.7 13 6.3 12.9 5.9L14.4 4.8L12.9 2.2L11.2 3C10.8 2.7 10.3 2.5 9.8 2.3L9.5 0.5H6.5Z M8 4.5C9.38 4.5 10.5 5.62 10.5 7C10.5 8.38 9.38 9.5 8 9.5C6.62 9.5 5.5 8.38 5.5 7C5.5 5.62 6.62 4.5 8 4.5Z M8 5.5C7.17 5.5 6.5 6.17 6.5 7C6.5 7.83 7.17 8.5 8 8.5C8.83 8.5 9.5 7.83 9.5 7C9.5 6.17 8.83 5.5 8 5.5Z"/>
                     </ToggleButton>
                 </StackPanel>
             </DockPanel>
@@ -297,7 +300,8 @@
             <!-- Logs Page (placeholder) -->
             <Border x:Name="LogsPage" Padding="12" Background="{DynamicResource WindowBg}" Visibility="Collapsed">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <Image Source="{StaticResource LogsIcon}" Width="48" Height="48" Opacity="0.4" Margin="0,0,0,12"/>
+                    <Path Width="48" Height="48" Stretch="Uniform" Fill="{DynamicResource SubtextBrush}" Opacity="0.4" Margin="0,0,0,12"
+                          Data="M3 1C2.45 1 2 1.45 2 2V14C2 14.55 2.45 15 3 15H13C13.55 15 14 14.55 14 14V5L10 1H3Z M3 2H9V6H13V14H3V2Z M10 2L13 5H10V2Z M5 8H11V9H5Z M5 10H11V11H5Z M5 12H8V13H5Z"/>
                     <TextBlock Text="Log Viewer" FontSize="18" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="Coming soon" FontSize="13"
