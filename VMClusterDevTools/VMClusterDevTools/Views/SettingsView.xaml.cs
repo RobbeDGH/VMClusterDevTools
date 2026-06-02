@@ -1,42 +1,34 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using Microsoft.Win32;
 using VMClusterDevTools.Models;
 
-namespace VMClusterDevTools;
+namespace VMClusterDevTools.Views;
 
-public partial class SettingsWindow : Window
+public partial class SettingsView : UserControl
 {
     private readonly AppConfig _config;
     private readonly string _configPath;
+    private readonly Action<string> _applyTheme;
 
     private readonly List<Cluster> _clusters;
     private readonly List<DeployAction> _actions;
     private bool _suppressStepEvents;
 
-    [DllImport("dwmapi.dll", PreserveSig = true)]
-    private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
+    public event Action? Saved;
+    public event Action? Cancelled;
 
-    public SettingsWindow(AppConfig config, string configPath)
+    public SettingsView(AppConfig config, string configPath, Action<string> applyTheme, bool isDarkTheme)
     {
         InitializeComponent();
-        SourceInitialized += (_, _) =>
-        {
-            var hwnd = new WindowInteropHelper(this).EnsureHandle();
-            bool dark = Application.Current.Resources.MergedDictionaries
-                .Any(d => d.Source?.OriginalString.Contains("Dark") == true);
-            int value = dark ? 1 : 0;
-            DwmSetWindowAttribute(hwnd, 20, ref value, sizeof(int));
-        };
 
         _config = config;
         _configPath = configPath;
+        _applyTheme = applyTheme;
 
         _clusters = config.Clusters
             .Select(c => new Cluster
@@ -57,6 +49,21 @@ public partial class SettingsWindow : Window
         UpdateActionDetail();
         UpdateStepEditor();
         UpdatePsExecStatus();
+        UpdateThemeButton(isDarkTheme);
+    }
+
+    private void UpdateThemeButton(bool isDark)
+    {
+        BtnThemeToggle.Content = isDark ? "☀ Switch to light mode" : "🌙 Switch to dark mode";
+        BtnThemeToggle.Tag = isDark ? "dark" : "light";
+    }
+
+    private void BtnThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var currentlyDark = (string)BtnThemeToggle.Tag == "dark";
+        var newTheme = currentlyDark ? "light" : "dark";
+        _applyTheme(newTheme);
+        UpdateThemeButton(!currentlyDark);
     }
 
     // ── Action clone helper ───────────────────────────────────────────────────
@@ -172,7 +179,6 @@ public partial class SettingsWindow : Window
         {
             TxtActionName.Text = action!.Name;
             StepList.ItemsSource = action.Steps;
-            // Auto-select the first step in the chain
             if (action.Steps.Count > 0)
                 StepList.SelectedIndex = 0;
         }
@@ -378,7 +384,7 @@ public partial class SettingsWindow : Window
             Filter = "Executable|*.exe|All files|*.*",
             FileName = TxtPsExecPath.Text
         };
-        if (dlg.ShowDialog(this) == true)
+        if (dlg.ShowDialog(Window.GetWindow(this)) == true)
             TxtPsExecPath.Text = dlg.FileName;
     }
 
@@ -392,7 +398,6 @@ public partial class SettingsWindow : Window
         bool exists = false;
         try
         {
-            // Direct path, or resolve a bare executable name against PATH
             exists = File.Exists(path) ||
                      (!path.Contains(Path.DirectorySeparatorChar) &&
                       !path.Contains(Path.AltDirectorySeparatorChar) &&
@@ -417,13 +422,11 @@ public partial class SettingsWindow : Window
         _config.Clusters = _clusters;
         _config.Actions = _actions;
         _config.Save(_configPath);
-        DialogResult = true;
-        Close();
+        Saved?.Invoke();
     }
 
     private void BtnCancel_Click(object sender, RoutedEventArgs e)
     {
-        DialogResult = false;
-        Close();
+        Cancelled?.Invoke();
     }
 }

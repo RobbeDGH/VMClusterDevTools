@@ -1,19 +1,13 @@
 ﻿<Window x:Class="VMClusterDevTools.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VMClusterDevTools"
         mc:Ignorable="d"
         Title="VM Cluster Deploy Tools" Height="900" Width="1200" Icon="app.png"
-        Background="Transparent" Foreground="{DynamicResource TextBrush}"
-        SourceInitialized="Window_SourceInitialized"
-        StateChanged="Window_StateChanged">
-
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="32" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/>
-    </shell:WindowChrome.WindowChrome>
+        Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}"
+        SourceInitialized="Window_SourceInitialized">
 
     <Window.Resources>
         <!-- Button style -->
@@ -152,212 +146,167 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <!-- Caption button base style -->
-        <Style x:Key="CaptionButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}"/>
-            <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Close button goes red on hover -->
-        <Style x:Key="CaptionCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource RedBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
-    <!-- Two-row root: margin compensates for Windows' 8px maximized overhang -->
-    <Grid x:Name="RootGrid">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="32"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <!-- Caption row: fully themed, WPF owns all buttons -->
-        <Grid Grid.Row="0" MouseDown="CaptionBar_MouseDown" Background="{DynamicResource WindowBg}">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                <Image Source="app.png" Width="16" Height="16" Margin="0,0,6,0"
-                       RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock Text="VM Cluster Deploy Tools"
-                           Foreground="{DynamicResource TextBrush}" FontSize="12"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
-            <!-- Right-side caption controls -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="BtnSettings"
-                        Content="⚙" FontSize="15" Width="34"
-                        Style="{StaticResource CaptionButtonStyle}"
-                        Click="BtnSettings_Click" ToolTip="Settings"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
-                <Button x:Name="BtnTheme"
-                        Content="☀" FontSize="14" Width="34"
-                        Style="{StaticResource CaptionButtonStyle}"
-                        Click="BtnTheme_Click" ToolTip="Switch to light mode"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
-                <Button Content="—" FontSize="14"
-                        Style="{StaticResource CaptionButtonStyle}"
-                        Click="BtnMinimize_Click"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
-                <Button x:Name="BtnMaxRestore" Content="□" FontSize="22"
-                        Style="{StaticResource CaptionButtonStyle}"
-                        Click="BtnMaxRestore_Click"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
-                <Button Content="✕" FontSize="14"
-                        Style="{StaticResource CaptionCloseButtonStyle}"
-                        Click="BtnClose_Click"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
-            </StackPanel>
-        </Grid>
-
-        <!-- Content area with theme background -->
-        <Border Grid.Row="1" Padding="12" Background="{DynamicResource WindowBg}">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-
-            <!-- Cluster + Agents side by side -->
-            <Grid Grid.Row="0" Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- Cluster -->
-                <StackPanel Grid.Column="0" Margin="0,0,40,0">
-                    <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
-                               Foreground="{DynamicResource SubtextBrush}"/>
-                    <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name"
-                              SelectionChanged="ClusterSelector_SelectionChanged" MinWidth="160"/>
+    <!-- Root: sidebar + content -->
+    <DockPanel>
+        <!-- Sidebar -->
+        <Border DockPanel.Dock="Left" Width="48" Background="{DynamicResource SurfaceBrush}">
+            <DockPanel LastChildFill="False">
+                <!-- Top icons -->
+                <StackPanel DockPanel.Dock="Top">
+                    <ToggleButton x:Name="NavDeploy" Style="{StaticResource SidebarButtonStyle}"
+                                  IsChecked="True" ToolTip="Deploy"
+                                  Checked="NavDeploy_Checked">
+                        <Image Source="{StaticResource DeployIcon}" Width="22" Height="22"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="NavLogs" Style="{StaticResource SidebarButtonStyle}"
+                                  ToolTip="Logs"
+                                  Checked="NavLogs_Checked">
+                        <Image Source="{StaticResource LogsIcon}" Width="22" Height="22"/>
+                    </ToggleButton>
                 </StackPanel>
-
-                <!-- Agents -->
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="Agents" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
-                               Foreground="{DynamicResource SubtextBrush}"/>
-                    <DockPanel>
-                        <!-- All / None stacked on the left, each ~half the chip height -->
-                        <StackPanel DockPanel.Dock="Left" Margin="0,3,8,0" Width="38">
-                            <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
-                                    Click="BtnAgentSelectAll_Click"/>
-                            <Button Content="None" Height="14" Padding="0" FontSize="10"
-                                    Click="BtnAgentSelectNone_Click"/>
-                        </StackPanel>
-                        <ItemsControl x:Name="AgentList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
-                                                  Checked="AgentToggle_Changed" Unchecked="AgentToggle_Changed"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </DockPanel>
+                <!-- Bottom icons -->
+                <StackPanel DockPanel.Dock="Bottom">
+                    <ToggleButton x:Name="NavSettings" Style="{StaticResource SidebarButtonStyle}"
+                                  ToolTip="Settings"
+                                  Checked="NavSettings_Checked">
+                        <Image Source="{StaticResource SettingsIcon}" Width="22" Height="22"/>
+                    </ToggleButton>
                 </StackPanel>
-            </Grid>
-
-            <!-- Actions -->
-            <StackPanel Grid.Row="1" Margin="0,0,0,8">
-                <TextBlock Text="Actions" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
-                           Foreground="{DynamicResource SubtextBrush}"/>
-                <DockPanel>
-                    <!-- All / None stacked on the left -->
-                    <StackPanel DockPanel.Dock="Left" Margin="0,3,8,0" Width="38">
-                        <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
-                                Click="BtnActionSelectAll_Click"/>
-                        <Button Content="None" Height="14" Padding="0" FontSize="10"
-                                Click="BtnActionSelectNone_Click"/>
-                    </StackPanel>
-                    <ItemsControl x:Name="ActionList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
-                                              Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </DockPanel>
-            </StackPanel>
-
-            <!-- Output Log -->
-            <Grid Grid.Row="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                    <TextBlock Text="Output" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Button Content="Clear" DockPanel.Dock="Right" HorizontalAlignment="Right" Width="60"
-                            Padding="8,3" Click="BtnClearLog_Click"/>
-                </DockPanel>
-                <Border Grid.Row="1" BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1">
-                    <TextBox x:Name="OutputLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
-                             HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas" FontSize="12"
-                             TextWrapping="Wrap" AcceptsReturn="True"
-                             Background="{DynamicResource LogBg}" Foreground="{DynamicResource LogFg}" BorderThickness="0"
-                             Padding="6"/>
-                </Border>
-            </Grid>
-
-            <!-- Bottom bar -->
-            <Grid Grid.Row="3" Margin="0,10,0,0">
-                <TextBlock x:Name="StatusText" VerticalAlignment="Center" HorizontalAlignment="Left"
-                           FontFamily="Cascadia Mono,Consolas" FontSize="12" Foreground="{DynamicResource SubtextBrush}"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
-                    <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
-                            Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
-                    <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
-                            Background="{DynamicResource RedBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
-                </StackPanel>
-            </Grid>
-        </Grid>
+            </DockPanel>
         </Border>
-    </Grid>
+
+        <!-- Content area -->
+        <Grid>
+            <!-- Deploy Page -->
+            <Border x:Name="DeployPage" Padding="12" Background="{DynamicResource WindowBg}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Cluster + Agents side by side -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Cluster -->
+                        <StackPanel Grid.Column="0" Margin="0,0,40,0">
+                            <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                            <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name"
+                                      SelectionChanged="ClusterSelector_SelectionChanged" MinWidth="160"/>
+                        </StackPanel>
+
+                        <!-- Agents -->
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Agents" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Margin="0,3,8,0" Width="38">
+                                    <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
+                                            Click="BtnAgentSelectAll_Click"/>
+                                    <Button Content="None" Height="14" Padding="0" FontSize="10"
+                                            Click="BtnAgentSelectNone_Click"/>
+                                </StackPanel>
+                                <ItemsControl x:Name="AgentList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <ToggleButton Content="{Binding Hostname}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                                          Checked="AgentToggle_Changed" Unchecked="AgentToggle_Changed"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Actions -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                        <TextBlock Text="Actions" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                   Foreground="{DynamicResource SubtextBrush}"/>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Margin="0,3,8,0" Width="38">
+                                <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
+                                        Click="BtnActionSelectAll_Click"/>
+                                <Button Content="None" Height="14" Padding="0" FontSize="10"
+                                        Click="BtnActionSelectNone_Click"/>
+                            </StackPanel>
+                            <ItemsControl x:Name="ActionList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Content="{Binding Name}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleChipStyle}"
+                                                      Checked="ActionToggle_Changed" Unchecked="ActionToggle_Changed"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- Output Log -->
+                    <Grid Grid.Row="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                            <TextBlock Text="Output" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Content="Clear" DockPanel.Dock="Right" HorizontalAlignment="Right" Width="60"
+                                    Padding="8,3" Click="BtnClearLog_Click"/>
+                        </DockPanel>
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1">
+                            <TextBox x:Name="OutputLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas" FontSize="12"
+                                     TextWrapping="Wrap" AcceptsReturn="True"
+                                     Background="{DynamicResource LogBg}" Foreground="{DynamicResource LogFg}" BorderThickness="0"
+                                     Padding="6"/>
+                        </Border>
+                    </Grid>
+
+                    <!-- Bottom bar -->
+                    <Grid Grid.Row="3" Margin="0,10,0,0">
+                        <TextBlock x:Name="StatusText" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                   FontFamily="Cascadia Mono,Consolas" FontSize="12" Foreground="{DynamicResource SubtextBrush}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
+                            <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
+                                    Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
+                            <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
+                                    Background="{DynamicResource RedBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Logs Page (placeholder) -->
+            <Border x:Name="LogsPage" Padding="12" Background="{DynamicResource WindowBg}" Visibility="Collapsed">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <Image Source="{StaticResource LogsIcon}" Width="48" Height="48" Opacity="0.4" Margin="0,0,0,12"/>
+                    <TextBlock Text="Log Viewer" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Coming soon" FontSize="13"
+                               Foreground="{DynamicResource SubtextBrush}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Settings Page (host for SettingsView UserControl) -->
+            <Border x:Name="SettingsHost" Background="{DynamicResource WindowBg}" Visibility="Collapsed"/>
+        </Grid>
+    </DockPanel>
 </Window>

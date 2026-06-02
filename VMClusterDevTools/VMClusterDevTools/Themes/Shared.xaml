@@ -54,4 +54,61 @@
         </Style.Triggers>
     </Style>
 
+    <!-- ── Sidebar icon DrawingImages ── -->
+
+    <!-- Deploy (rocket) -->
+    <DrawingImage x:Key="DeployIcon">
+        <DrawingImage.Drawing>
+            <GeometryDrawing Brush="{DynamicResource SubtextBrush}"
+                             Geometry="M4.5 2.5C5.052 2.5 5.5 2.948 5.5 3.5C5.5 4.052 5.052 4.5 4.5 4.5C3.948 4.5 3.5 4.052 3.5 3.5C3.5 2.948 3.948 2.5 4.5 2.5Z M14.15 0.15C14.35-0.05 14.65-0.05 14.85 0.15C15.05 0.35 15.05 0.65 14.85 0.85L13 2.7V5.5L15.35 7.85C15.55 8.05 15.55 8.35 15.35 8.55C15.15 8.75 14.85 8.75 14.65 8.55L12.5 6.4V8C12.5 9.5 11.8 10.9 10.7 11.8L8.5 13.6V15.5C8.5 15.78 8.28 16 8 16C7.72 16 7.5 15.78 7.5 15.5V13.6L5.3 11.8C4.2 10.9 3.5 9.5 3.5 8V6H5.5V8C5.5 9.1 6 10.1 6.8 10.8L8 11.8L9.2 10.8C10 10.1 10.5 9.1 10.5 8V2.7L8.65 0.85C8.45 0.65 8.45 0.35 8.65 0.15C8.85-0.05 9.15-0.05 9.35 0.15L11.5 2.3H13L14.15 0.15Z"/>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Logs (document) -->
+    <DrawingImage x:Key="LogsIcon">
+        <DrawingImage.Drawing>
+            <GeometryDrawing Brush="{DynamicResource SubtextBrush}"
+                             Geometry="M3 1C2.45 1 2 1.45 2 2V14C2 14.55 2.45 15 3 15H13C13.55 15 14 14.55 14 14V5L10 1H3Z M10 1V5H14 M4 8H12 M4 10H12 M4 12H9"/>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Settings (gear) -->
+    <DrawingImage x:Key="SettingsIcon">
+        <DrawingImage.Drawing>
+            <GeometryDrawing Brush="{DynamicResource SubtextBrush}"
+                             Geometry="M7.07 0.65C7.35 0.26 7.65 0 8 0C8.35 0 8.65 0.26 8.93 0.65L9.47 1.42C9.7 1.24 9.96 1.08 10.23 0.95L10.5 0.05C10.64-0.38 11.06-0.02 11.36 0.36L11.8 1.23C12.04 1.14 12.3 1.08 12.56 1.05L13.15 0.32C13.42-0.03 13.84 0.17 14 0.66L13.94 1.62C14.18 1.68 14.4 1.77 14.62 1.89L15.38 1.46C15.77 1.28 16.04 1.66 15.95 2.1L15.62 3C15.78 3.18 15.92 3.38 16.04 3.6L16 4.6C16.1 4.6 16 5.1 15.68 5.24L14.82 5.42C14.82 5.68 14.78 5.94 14.72 6.2L15.36 6.86C15.68 7.2 15.42 7.62 14.96 7.7L14.06 7.62C13.94 7.86 13.78 8.08 13.6 8.28L13.9 9.16C14.06 9.58 13.66 9.88 13.24 9.72L12.44 9.28C12.2 9.42 11.96 9.52 11.7 9.6L11.5 10.48C11.38 10.9 10.9 10.9 10.64 10.58L10.16 9.76C9.88 9.78 9.6 9.78 9.32 9.74L8.72 10.48C8.44 10.82 7.98 10.68 7.92 10.22L7.9 9.3C7.64 9.18 7.4 9.04 7.18 8.86L6.32 9.12C5.88 9.24 5.58 8.82 5.76 8.4L6.18 7.6C6.04 7.38 5.94 7.14 5.86 6.88L4.96 6.72C4.52 6.62 4.42 6.14 4.72 5.84L5.36 5.2C5.34 4.94 5.34 4.68 5.38 4.42L4.66 3.88C4.3 3.58 4.46 3.1 4.92 3.02L5.8 3C5.92 2.76 6.08 2.54 6.26 2.34L6.08 1.44C5.98 1 6.38 0.72 6.76 0.94L7.07 0.65Z M8 3.5C6.62 3.5 5.5 4.62 5.5 6C5.5 7.38 6.62 8.5 8 8.5C9.38 8.5 10.5 7.38 10.5 6C10.5 4.62 9.38 3.5 8 3.5Z M8 4.5C8.83 4.5 9.5 5.17 9.5 6C9.5 6.83 8.83 7.5 8 7.5C7.17 7.5 6.5 6.83 6.5 6C6.5 5.17 7.17 4.5 8 4.5Z"/>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- ── Sidebar ToggleButton style ── -->
+    <Style x:Key="SidebarButtonStyle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="48"/>
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <!-- Left accent bar (visible when checked) -->
+                        <Border x:Name="Accent" Width="3" HorizontalAlignment="Left"
+                                Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Accent" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

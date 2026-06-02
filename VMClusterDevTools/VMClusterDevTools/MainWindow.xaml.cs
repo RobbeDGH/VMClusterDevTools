@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
+using VMClusterDevTools.Views;
 
 namespace VMClusterDevTools;
 
@@ -33,8 +34,6 @@ public partial class MainWindow : Window
         LoadConfig();
     }
 
-    // SourceInitialized fires after WindowChrome has set up the native frame.
-    // We read _isDarkTheme which was already set by ApplyTheme in the constructor.
     private void Window_SourceInitialized(object sender, EventArgs e)
     {
         EnableDarkTitleBar(_isDarkTheme);
@@ -54,7 +53,6 @@ public partial class MainWindow : Window
         var dict = new ResourceDictionary { Source = uri };
 
         var appDicts = Application.Current.Resources.MergedDictionaries;
-        // Replace whichever dictionary is currently a theme (Dark/Light), leaving Shared.xaml untouched
         var existing = appDicts.FirstOrDefault(d =>
             d.Source?.OriginalString.Contains("Dark") == true ||
             d.Source?.OriginalString.Contains("Light") == true);
@@ -63,51 +61,50 @@ public partial class MainWindow : Window
         else
             appDicts.Add(dict);
 
-        BtnTheme.Content = _isDarkTheme ? "☀" : "🌙";
-        BtnTheme.ToolTip = _isDarkTheme ? "Switch to light mode" : "Switch to dark mode";
-
         if (updateDwm)
             EnableDarkTitleBar(_isDarkTheme);
 
         SaveLastTheme(theme);
     }
 
-    private void BtnSettings_Click(object sender, RoutedEventArgs e)
+    // ── Sidebar navigation ────────────────────────────────────────────────────
+
+    private void NavigateTo(string page)
     {
-        var dlg = new SettingsWindow(_appConfig, ConfigPath) { Owner = this };
-        if (dlg.ShowDialog() == true)
+        // Guard: called during InitializeComponent before all controls exist
+        if (NavLogs is null || NavSettings is null) return;
+
+        // Update checked state (radio-button behavior)
+        NavDeploy.IsChecked = page == "deploy";
+        NavLogs.IsChecked = page == "logs";
+        NavSettings.IsChecked = page == "settings";
+
+        // Toggle page visibility
+        DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
+        LogsPage.Visibility = page == "logs" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsHost.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+
+        if (page == "settings")
+            ShowSettingsView();
+    }
+
+    private void NavDeploy_Checked(object sender, RoutedEventArgs e) => NavigateTo("deploy");
+    private void NavLogs_Checked(object sender, RoutedEventArgs e) => NavigateTo("logs");
+    private void NavSettings_Checked(object sender, RoutedEventArgs e) => NavigateTo("settings");
+
+    private void ShowSettingsView()
+    {
+        var view = new SettingsView(_appConfig, ConfigPath, ApplyThemeFromSettings, _isDarkTheme);
+        view.Saved += () =>
+        {
             LoadConfig();
+            NavigateTo("deploy");
+        };
+        view.Cancelled += () => NavigateTo("deploy");
+        SettingsHost.Child = view;
     }
 
-    private void BtnTheme_Click(object sender, RoutedEventArgs e)
-        => ApplyTheme(_isDarkTheme ? "light" : "dark");
-
-    private void CaptionBar_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
-            DragMove();
-    }
-
-    private void BtnMinimize_Click(object sender, RoutedEventArgs e)
-        => WindowState = WindowState.Minimized;
-
-    private void BtnMaxRestore_Click(object sender, RoutedEventArgs e)
-    {
-        WindowState = WindowState == WindowState.Maximized
-            ? WindowState.Normal
-            : WindowState.Maximized;
-    }
-
-    private void Window_StateChanged(object sender, EventArgs e)
-    {
-        bool maximized = WindowState == WindowState.Maximized;
-        // Compensate for Windows pushing the window 8px beyond screen edges when maximized
-        RootGrid.Margin = maximized ? new Thickness(8, 8, 8, 0) : new Thickness(0);
-        BtnMaxRestore.Content = maximized ? "❐" : "□";
-    }
-
-    private void BtnClose_Click(object sender, RoutedEventArgs e)
-        => Close();
+    private void ApplyThemeFromSettings(string theme) => ApplyTheme(theme);
 
     private static string? ReadLastTheme()
     {
