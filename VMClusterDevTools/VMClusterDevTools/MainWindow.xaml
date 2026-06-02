@@ -302,9 +302,9 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- Cluster selector -->
@@ -333,17 +333,15 @@
                     </Grid>
 
                     <!-- Log file categories -->
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="LogFilePanel">
-                            <!-- Populated dynamically -->
-                        </StackPanel>
-                    </ScrollViewer>
+                    <StackPanel x:Name="LogFilePanel" Grid.Row="1">
+                        <!-- Populated dynamically -->
+                    </StackPanel>
 
                     <!-- Log file preview -->
                     <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch"
                                   Background="{DynamicResource Surface2Brush}" Margin="0,4,0,0"
                                   Visibility="{Binding Visibility, ElementName=LogPreviewBorder}"/>
-                    <Border x:Name="LogPreviewBorder" Grid.Row="3" Visibility="Collapsed" MinHeight="200"
+                    <Border x:Name="LogPreviewBorder" Grid.Row="3" Visibility="Collapsed"
                             BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" Margin="0,4,0,0">
                         <Grid>
                             <Grid.RowDefinitions>

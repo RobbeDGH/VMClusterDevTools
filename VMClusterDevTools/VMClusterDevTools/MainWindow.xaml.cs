@@ -647,13 +647,7 @@ public partial class MainWindow : Window
             LogPreviewTitle.Text = System.IO.Path.GetFileName(path);
             LogPreviewText.Text = string.Join(Environment.NewLine, lines);
             LogPreviewBorder.Visibility = Visibility.Visible;
-            if (LogPreviewBorder.Parent is Grid g && g.RowDefinitions.Count > 3)
-            {
-                g.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
-                g.RowDefinitions[3].Height = new GridLength(1, GridUnitType.Star);
-            }
             LogPreviewText.ScrollToEnd();
-            LogPreviewBorder.BringIntoView();
         }
         catch (Exception ex)
         {
@@ -664,11 +658,6 @@ public partial class MainWindow : Window
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         LogPreviewBorder.Visibility = Visibility.Collapsed;
-        if (LogPreviewBorder.Parent is Grid g && g.RowDefinitions.Count > 3)
-        {
-            g.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
-            g.RowDefinitions[3].Height = GridLength.Auto;
-        }
         LogPreviewText.Text = "";
     }
 
