@@ -343,7 +343,7 @@
                     <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch"
                                   Background="{DynamicResource Surface2Brush}" Margin="0,4,0,0"
                                   Visibility="{Binding Visibility, ElementName=LogPreviewBorder}"/>
-                    <Border x:Name="LogPreviewBorder" Grid.Row="3" Visibility="Collapsed"
+                    <Border x:Name="LogPreviewBorder" Grid.Row="3" Visibility="Collapsed" MinHeight="200"
                             BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" Margin="0,4,0,0">
                         <Grid>
                             <Grid.RowDefinitions>
