@@ -489,21 +489,20 @@ public partial class MainWindow : Window
                 bool exists = false;
                 try { exists = isFolder ? Directory.Exists(resolvedPath) : File.Exists(resolvedPath); } catch { }
 
+                var logFileBtnStyle      = (Style)FindResource("LogFileButtonStyle");
+                var logFileSecBtnStyle   = (Style)FindResource("LogFileSecondaryButtonStyle");
+
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
 
                 var btn = new Button
                 {
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(0, 2, 0, 2),
-                    Padding = new Thickness(10, 6, 14, 6),
+                    Style = logFileBtnStyle,
                     Cursor = System.Windows.Input.Cursors.Hand,
                     Tag = resolvedPath,
                     ToolTip = resolvedPath,
                 };
 
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
-
                 sp.Children.Add(new TextBlock
                 {
                     Text = exists ? "\u2714" : "\u2718",
@@ -513,12 +512,10 @@ public partial class MainWindow : Window
                     Margin = new Thickness(0, 0, 8, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                 });
-
                 sp.Children.Add(new TextBlock
                 {
                     Text = fileName,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (Brush)FindResource("TextBrush"),
                 });
 
                 btn.Content = sp;
@@ -540,13 +537,10 @@ public partial class MainWindow : Window
                         var bakBtn = new Button
                         {
                             Content = "BAK",
-                            Margin = new Thickness(4, 2, 0, 2),
-                            Padding = new Thickness(6, 4, 6, 4),
-                            FontSize = 10,
+                            Style = logFileSecBtnStyle,
                             Cursor = System.Windows.Input.Cursors.Hand,
                             Tag = bakPath,
                             ToolTip = bakPath,
-                            Foreground = (Brush)FindResource("SubtextBrush"),
                         };
                         bakBtn.Click += LogFileButton_Click;
                         row.Children.Add(bakBtn);
@@ -580,13 +574,10 @@ public partial class MainWindow : Window
                                 var rollBtn = new Button
                                 {
                                     Content = label,
-                                    Margin = new Thickness(4, 2, 0, 2),
-                                    Padding = new Thickness(6, 4, 6, 4),
-                                    FontSize = 10,
+                                    Style = logFileSecBtnStyle,
                                     Cursor = System.Windows.Input.Cursors.Hand,
                                     Tag = rollover,
                                     ToolTip = rollover,
-                                    Foreground = (Brush)FindResource("SubtextBrush"),
                                 };
                                 rollBtn.Click += LogFileButton_Click;
                                 row.Children.Add(rollBtn);
