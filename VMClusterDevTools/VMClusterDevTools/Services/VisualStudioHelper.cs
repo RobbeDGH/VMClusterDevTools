@@ -136,9 +136,9 @@ public static class VisualStudioHelper
             return preferred.Dte;
         }
 
-        // No match — use the first instance and warn.
-        log?.Invoke($"No VS instance has '{solutionName}' open; using first instance (PID {instances[0].Pid}).");
-        return instances[0].Dte;
+        // No VS instance has the matching solution open — fail explicitly.
+        throw new InvalidOperationException(
+            $"No running Visual Studio instance has '{solutionName}' open.");
     }
 
     private static Process2? FindProcess(Processes processes, string processName)
