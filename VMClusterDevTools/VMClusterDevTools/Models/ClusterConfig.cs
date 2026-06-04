@@ -60,7 +60,7 @@ public static class CodeTypeExtensions
     public static string ToDisplayString(this CodeType codeType) => codeType switch
     {
         CodeType.Native => "Native",
-        CodeType.ManagedFramework => "Managed",
+        CodeType.ManagedFramework => "Managed (.NET Framework 4.x)",
         CodeType.ManagedCore => "Managed (.NET Core, .NET 5+)",
         _ => codeType.ToString(),
     };
