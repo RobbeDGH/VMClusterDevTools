@@ -478,8 +478,8 @@ public partial class MainWindow : Window
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 0, 32, 6),
-                Foreground = (Brush)FindResource("TextBrush"),
             };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             Grid.SetRow(header, 0);
             Grid.SetColumn(header, col);
             grid.Children.Add(header);
@@ -775,8 +775,8 @@ public partial class MainWindow : Window
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 0, 32, 6),
-                Foreground = (Brush)FindResource("TextBrush"),
             };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             Grid.SetRow(header, 0);
             Grid.SetColumn(header, col);
             grid.Children.Add(header);
@@ -856,11 +856,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Placeholder: attach the running Visual Studio instance to the remote process.
-    /// TODO: implement real VS attach logic.
+    /// Attaches the running Visual Studio instance to the remote process via COM automation.
     /// </summary>
     private void AttachToProcess(Agent agent, AttachProcessConfig process)
     {
-        Log($"[Attach] Attaching to {process.ProcessName} on {agent.Hostname} (CodeType: {process.CodeType.ToDisplayString()}, Solution: {process.SolutionName})");
+        try
+        {
+            VisualStudioHelper.AttachToRemoteProcess(
+                agent.Hostname,
+                process,
+                log: msg => Log($"[Attach] {msg}"));
+        }
+        catch (Exception ex)
+        {
+            Log($"[Attach] Failed: {ex.Message}");
+        }
     }
 }

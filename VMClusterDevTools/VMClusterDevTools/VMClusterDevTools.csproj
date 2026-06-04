@@ -14,4 +14,9 @@
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="envdte" Version="17.12.40391" />
+    <PackageReference Include="envdte80" Version="17.12.40391" />
+  </ItemGroup>
+
 </Project>

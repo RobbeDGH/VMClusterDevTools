@@ -1,0 +1,137 @@
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using EnvDTE;
+using EnvDTE80;
+using VMClusterDevTools.Models;
+
+namespace VMClusterDevTools.Services;
+
+public static class VisualStudioHelper
+{
+    private const string DteVersionPrefix = "!VisualStudio.DTE.18.0";
+    private const int DefaultRemoteDebugPort = 4026;
+
+    /// <summary>
+    /// Attaches the best-matching running Visual Studio instance to a remote process.
+    /// </summary>
+    public static void AttachToRemoteProcess(
+        string agentHostname,
+        AttachProcessConfig process,
+        Action<string>? log = null)
+    {
+        var qualifier = $"{agentHostname}:{DefaultRemoteDebugPort}";
+        var engineName = process.CodeType.ToDisplayString();
+
+        log?.Invoke($"Looking for Visual Studio instance with '{process.SolutionName}'...");
+        var dte = FindVisualStudioInstance(process.SolutionName, log);
+
+        var debugger = (Debugger2)dte.Debugger;
+        var transport = debugger.Transports.Item("Default");
+        var engine = transport.Engines.Item(engineName);
+
+        log?.Invoke($"Querying processes on '{qualifier}'...");
+        var processes = debugger.GetProcesses(transport, qualifier);
+
+        Process2? target = FindProcess(processes, process.ProcessName);
+
+        if (target is null)
+            throw new InvalidOperationException(
+                $"Process '{process.ProcessName}' was not found on '{qualifier}'.");
+
+        log?.Invoke($"Attaching to '{target.Name}' (PID {target.ProcessID}) using '{engineName}'...");
+        target.Attach2(new Engine[] { engine });
+
+        log?.Invoke($"Successfully attached to {process.DisplayName} on {agentHostname}.");
+    }
+
+    /// <summary>
+    /// Finds a running VS 2026 instance, preferring one with the given solution open.
+    /// </summary>
+    private static DTE2 FindVisualStudioInstance(string solutionName, Action<string>? log)
+    {
+        int hr = GetRunningObjectTable(0, out var rot);
+        if (hr != 0)
+            throw new COMException("Could not get the Running Object Table.", hr);
+
+        rot.EnumRunning(out var enumMoniker);
+        enumMoniker.Reset();
+
+        CreateBindCtx(0, out var bindCtx);
+        var monikers = new IMoniker[1];
+        var instances = new List<(DTE2 Dte, int Pid, string Solution)>();
+
+        while (enumMoniker.Next(1, monikers, IntPtr.Zero) == 0)
+        {
+            monikers[0].GetDisplayName(bindCtx, null, out string displayName);
+
+            if (!displayName.StartsWith(DteVersionPrefix, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            rot.GetObject(monikers[0], out object comObject);
+            if (comObject is not DTE2 dte)
+                continue;
+
+            int pid = ParsePid(displayName);
+            string solution = SafeGetSolution(dte);
+            instances.Add((dte, pid, solution));
+        }
+
+        if (instances.Count == 0)
+            throw new InvalidOperationException(
+                "No running Visual Studio 2026 instance was found.");
+
+        // Single instance — use it directly.
+        if (instances.Count == 1)
+        {
+            log?.Invoke($"Using Visual Studio (PID {instances[0].Pid}) – {instances[0].Solution}");
+            return instances[0].Dte;
+        }
+
+        // Multiple instances — prefer the one with the matching solution.
+        var preferred = instances
+            .Where(i => !string.IsNullOrEmpty(i.Solution))
+            .FirstOrDefault(i => i.Solution.Contains(solutionName, StringComparison.OrdinalIgnoreCase));
+
+        if (preferred.Dte is not null)
+        {
+            log?.Invoke($"Selected VS instance with '{solutionName}' solution (PID {preferred.Pid}).");
+            return preferred.Dte;
+        }
+
+        // No match — use the first instance and warn.
+        log?.Invoke($"No VS instance has '{solutionName}' open; using first instance (PID {instances[0].Pid}).");
+        return instances[0].Dte;
+    }
+
+    private static Process2? FindProcess(Processes processes, string processName)
+    {
+        foreach (Process2 p in processes)
+        {
+            if (string.Equals(p.Name, processName, StringComparison.OrdinalIgnoreCase)
+                || p.Name.Contains(processName, StringComparison.OrdinalIgnoreCase))
+            {
+                return p;
+            }
+        }
+
+        return null;
+    }
+
+    private static int ParsePid(string displayName)
+    {
+        int idx = displayName.LastIndexOf(':');
+        return idx >= 0 && int.TryParse(displayName[(idx + 1)..], out int pid) ? pid : -1;
+    }
+
+    private static string SafeGetSolution(DTE2 dte)
+    {
+        try { return dte.Solution?.FullName ?? string.Empty; }
+        catch { return string.Empty; }
+    }
+
+    [DllImport("ole32.dll")]
+    private static extern int GetRunningObjectTable(int reserved, out IRunningObjectTable prot);
+
+    [DllImport("ole32.dll")]
+    private static extern int CreateBindCtx(int reserved, out IBindCtx ppbc);
+}
