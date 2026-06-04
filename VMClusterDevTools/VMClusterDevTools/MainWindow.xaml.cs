@@ -765,6 +765,9 @@ public partial class MainWindow : Window
 
         var logFileBtnStyle = (Style)FindResource("LogFileButtonStyle");
 
+        // Collect (indicator TextBlock, process) pairs for async status refresh
+        var indicators = new List<(TextBlock Indicator, AttachProcessConfig Process)>();
+
         for (int col = 0; col < categories.Count; col++)
         {
             var group = categories[col];
@@ -785,8 +788,6 @@ public partial class MainWindow : Window
 
             foreach (var (_, process) in group)
             {
-                bool running = IsRemoteProcessRunning(agent, process);
-
                 var btn = new Button
                 {
                     Style = logFileBtnStyle,
@@ -796,15 +797,19 @@ public partial class MainWindow : Window
                 };
 
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
-                sp.Children.Add(new TextBlock
+
+                // Start with a neutral indicator while the check runs in the background
+                var indicator = new TextBlock
                 {
-                    Text = running ? "\u2714" : "\u2718",
+                    Text = "…",
                     FontSize = 12,
                     FontWeight = FontWeights.Bold,
-                    Foreground = (Brush)FindResource(running ? "GreenBrush" : "RedBrush"),
                     Margin = new Thickness(0, 0, 8, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                });
+                };
+                indicator.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
+
+                sp.Children.Add(indicator);
                 sp.Children.Add(new TextBlock
                 {
                     Text = process.DisplayName,
@@ -814,6 +819,8 @@ public partial class MainWindow : Window
                 btn.Content = sp;
                 btn.Click += AttachProcessButton_Click;
                 stack.Children.Add(btn);
+
+                indicators.Add((indicator, process));
             }
 
             Grid.SetRow(stack, 1);
@@ -822,14 +829,34 @@ public partial class MainWindow : Window
         }
 
         AttachProcessPanel.Children.Add(grid);
+
+        // Refresh indicators asynchronously so the UI is never blocked
+        _ = RefreshAttachIndicatorsAsync(agent, indicators);
     }
 
-    /// <summary>
-    /// Returns true when exactly one VS instance has the solution open AND the process is running remotely.
-    /// </summary>
-    private bool IsRemoteProcessRunning(Agent agent, AttachProcessConfig process)
+    private async Task RefreshAttachIndicatorsAsync(
+        Agent agent,
+        List<(TextBlock Indicator, AttachProcessConfig Process)> indicators)
     {
-        return Services.VisualStudioHelper.CanAttach(agent.Hostname, process);
+        // Capture the panel's current content — if the user switched away, discard results
+        var currentPanel = AttachProcessPanel.Children.Count > 0
+            ? AttachProcessPanel.Children[0]
+            : null;
+
+        var hostname = agent.Hostname;
+
+        foreach (var (indicator, process) in indicators)
+        {
+            // Check on a background thread
+            bool canAttach = await Task.Run(() => Services.VisualStudioHelper.CanAttach(hostname, process));
+
+            // Discard if the user navigated away or switched agent
+            if (AttachProcessPanel.Children.Count == 0 || AttachProcessPanel.Children[0] != currentPanel)
+                return;
+
+            indicator.Text = canAttach ? "\u2714" : "\u2718";
+            indicator.SetResourceReference(TextBlock.ForegroundProperty, canAttach ? "GreenBrush" : "RedBrush");
+        }
     }
 
     private void AttachProcessButton_Click(object sender, RoutedEventArgs e)
