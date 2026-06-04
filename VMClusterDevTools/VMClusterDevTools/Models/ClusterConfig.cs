@@ -46,6 +46,34 @@ public class Agent
     public override string ToString() => Hostname;
 }
 
+// ── Visual Studio Attach models ──
+
+public enum CodeType
+{
+    Native,
+    ManagedFramework,
+    ManagedCore,
+}
+
+public static class CodeTypeExtensions
+{
+    public static string ToDisplayString(this CodeType codeType) => codeType switch
+    {
+        CodeType.Native => "Native",
+        CodeType.ManagedFramework => "Managed",
+        CodeType.ManagedCore => "Managed (.NET Core, .NET 5+)",
+        _ => codeType.ToString(),
+    };
+}
+
+public class AttachProcessConfig
+{
+    public string DisplayName { get; set; } = "";
+    public string ProcessName { get; set; } = "";
+    public string SolutionName { get; set; } = "";
+    public CodeType CodeType { get; set; }
+}
+
 /// <summary>
 /// A high-level action consisting of an ordered sequence of steps.
 /// </summary>

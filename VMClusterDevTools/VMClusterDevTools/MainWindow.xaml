@@ -184,6 +184,12 @@
                         <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
                               Data="M3 1C2.45 1 2 1.45 2 2V14C2 14.55 2.45 15 3 15H13C13.55 15 14 14.55 14 14V5L10 1H3Z M3 2H9V6H13V14H3V2Z M10 2L13 5H10V2Z M5 8H11V9H5Z M5 10H11V11H5Z M5 12H8V13H5Z"/>
                     </ToggleButton>
+                    <ToggleButton x:Name="NavAttach" Style="{StaticResource SidebarButtonStyle}"
+                                  ToolTip="Attach"
+                                  Checked="NavAttach_Checked">
+                        <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
+                              Data="M4.5 2C3.12 2 2 3.12 2 4.5V6H3V4.5C3 3.67 3.67 3 4.5 3H6V2H4.5Z M10 2V3H11.5C12.33 3 13 3.67 13 4.5V6H14V4.5C14 3.12 12.88 2 11.5 2H10Z M7 5V7H5V9H7V11H9V9H11V7H9V5H7Z M2 10V11.5C2 12.88 3.12 14 4.5 14H6V13H4.5C3.67 13 3 12.33 3 11.5V10H2Z M13 10V11.5C13 12.33 12.33 13 11.5 13H10V14H11.5C12.88 14 14 12.88 14 11.5V10H13Z"/>
+                    </ToggleButton>
                 </StackPanel>
                 <!-- Bottom icons -->
                 <StackPanel DockPanel.Dock="Bottom">
@@ -379,6 +385,46 @@
                                      BorderThickness="0" Padding="6"/>
                         </Grid>
                     </Border>
+                </Grid>
+            </Border>
+
+            <!-- Attach Page -->
+            <Border x:Name="AttachPage" Padding="12" Background="{DynamicResource WindowBg}" Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Cluster + Agent selector -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,40,0">
+                            <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                            <ComboBox x:Name="AttachClusterSelector" DisplayMemberPath="Name"
+                                      SelectionChanged="AttachClusterSelector_SelectionChanged" MinWidth="160"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Agent" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                            <ItemsControl x:Name="AttachAgentSelector">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Process categories grid -->
+                    <StackPanel x:Name="AttachProcessPanel" Grid.Row="1">
+                        <!-- Populated dynamically -->
+                    </StackPanel>
                 </Grid>
             </Border>
 

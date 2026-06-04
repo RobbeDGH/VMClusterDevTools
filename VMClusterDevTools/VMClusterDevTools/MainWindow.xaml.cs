@@ -81,11 +81,13 @@ public partial class MainWindow : Window
         // Update checked state (radio-button behavior)
         NavDeploy.IsChecked = page == "deploy";
         NavLogs.IsChecked = page == "logs";
+        NavAttach.IsChecked = page == "attach";
         NavSettings.IsChecked = page == "settings";
 
         // Toggle page visibility
         DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
         LogsPage.Visibility = page == "logs" ? Visibility.Visible : Visibility.Collapsed;
+        AttachPage.Visibility = page == "attach" ? Visibility.Visible : Visibility.Collapsed;
         SettingsHost.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
         if (page == "settings")
@@ -93,10 +95,14 @@ public partial class MainWindow : Window
 
         if (page == "logs")
             SyncLogSelectors();
+
+        if (page == "attach")
+            SyncAttachSelectors();
     }
 
     private void NavDeploy_Checked(object sender, RoutedEventArgs e) => NavigateTo("deploy");
     private void NavLogs_Checked(object sender, RoutedEventArgs e) => NavigateTo("logs");
+    private void NavAttach_Checked(object sender, RoutedEventArgs e) => NavigateTo("attach");
     private void NavSettings_Checked(object sender, RoutedEventArgs e) => NavigateTo("settings");
 
     private void ShowSettingsView()
@@ -665,5 +671,196 @@ public partial class MainWindow : Window
                 Log($"Failed to open folder: {ex.Message}");
             }
         }
+    }
+
+    // ── Attach page ───────────────────────────────────────────────────────────
+
+    private static readonly (string Category, AttachProcessConfig Process)[] AttachProcesses =
+    [
+        ("Core", new AttachProcessConfig { DisplayName = "SLNet",         ProcessName = "SLNet",         SolutionName = "SLNet.sln",         CodeType = CodeType.ManagedFramework }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDataGateway", ProcessName = "SLDataGateway", SolutionName = "SLDataGateway.sln", CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDataMiner",   ProcessName = "SLDataMiner",   SolutionName = "SLDataMiner.sln",   CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDMS",         ProcessName = "SLDMS",         SolutionName = "SLDMS.sln",         CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLElement",     ProcessName = "SLElement",     SolutionName = "SLElement.sln",     CodeType = CodeType.Native }),
+
+        ("DxMs", new AttachProcessConfig { DisplayName = "Orchestrator",  ProcessName = "DataMiner Orchestrator",  SolutionName = "Orchestrator.sln",  CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "NodeRecovery",  ProcessName = "DataMiner NodeRecovery",  SolutionName = "NodeRecovery.sln",  CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "StorageModule", ProcessName = "DataMiner StorageModule", SolutionName = "StorageModule.sln", CodeType = CodeType.ManagedCore }),
+    ];
+
+    private void SyncAttachSelectors()
+    {
+        AttachClusterSelector.ItemsSource = _appConfig.Clusters;
+        if (_selectedCluster is not null)
+            AttachClusterSelector.SelectedItem = _selectedCluster;
+        else if (_appConfig.Clusters.Count > 0)
+            AttachClusterSelector.SelectedIndex = 0;
+    }
+
+    private void AttachClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AttachClusterSelector.SelectedItem is Cluster cluster)
+        {
+            PopulateAttachAgentButtons(cluster.Agents);
+            if (cluster.Agents.Count > 0)
+                SelectAttachAgent(cluster.Agents[0]);
+            else
+                PopulateAttachProcesses(null);
+        }
+    }
+
+    private void PopulateAttachAgentButtons(List<Agent> agents)
+    {
+        AttachAgentSelector.Items.Clear();
+        foreach (var agent in agents)
+        {
+            var tb = new ToggleButton
+            {
+                Content = agent.Hostname,
+                Tag = agent,
+                Style = (Style)FindResource("ToggleChipStyle"),
+            };
+            tb.Checked += AttachAgentToggle_Checked;
+            AttachAgentSelector.Items.Add(tb);
+        }
+    }
+
+    private void SelectAttachAgent(Agent agent)
+    {
+        foreach (var item in AttachAgentSelector.Items)
+        {
+            if (item is ToggleButton tb)
+                tb.IsChecked = ReferenceEquals(tb.Tag, agent);
+        }
+        PopulateAttachProcesses(agent);
+    }
+
+    private void AttachAgentToggle_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton clicked) return;
+        foreach (var item in AttachAgentSelector.Items)
+        {
+            if (item is ToggleButton tb && tb != clicked)
+                tb.IsChecked = false;
+        }
+        PopulateAttachProcesses(clicked.Tag as Agent);
+    }
+
+    private void PopulateAttachProcesses(Agent? agent)
+    {
+        AttachProcessPanel.Children.Clear();
+
+        if (agent is null)
+            return;
+
+        var categories = AttachProcesses
+            .GroupBy(p => p.Category)
+            .ToList();
+
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        for (int i = 0; i < categories.Count; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // header
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // buttons
+
+        var logFileBtnStyle = (Style)FindResource("LogFileButtonStyle");
+
+        for (int col = 0; col < categories.Count; col++)
+        {
+            var group = categories[col];
+
+            var header = new TextBlock
+            {
+                Text = group.Key,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 32, 6),
+                Foreground = (Brush)FindResource("TextBrush"),
+            };
+            Grid.SetRow(header, 0);
+            Grid.SetColumn(header, col);
+            grid.Children.Add(header);
+
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 32, 0) };
+
+            foreach (var (_, process) in group)
+            {
+                bool running = IsRemoteProcessRunning(agent, process.ProcessName);
+
+                var btn = new Button
+                {
+                    Style = logFileBtnStyle,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Tag = process,
+                    ToolTip = $"{process.ProcessName} ({process.CodeType.ToDisplayString()})\nSolution: {process.SolutionName}",
+                };
+
+                var sp = new StackPanel { Orientation = Orientation.Horizontal };
+                sp.Children.Add(new TextBlock
+                {
+                    Text = running ? "\u2714" : "\u2718",
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = (Brush)FindResource(running ? "GreenBrush" : "RedBrush"),
+                    Margin = new Thickness(0, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = process.DisplayName,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+
+                btn.Content = sp;
+                btn.Click += AttachProcessButton_Click;
+                stack.Children.Add(btn);
+            }
+
+            Grid.SetRow(stack, 1);
+            Grid.SetColumn(stack, col);
+            grid.Children.Add(stack);
+        }
+
+        AttachProcessPanel.Children.Add(grid);
+    }
+
+    /// <summary>
+    /// Placeholder: check if a process is running on a remote agent.
+    /// TODO: implement real remote process check (e.g. via PsExec or WMI).
+    /// </summary>
+    private bool IsRemoteProcessRunning(Agent agent, string processName)
+    {
+        // Placeholder — always returns false for now
+        return false;
+    }
+
+    private void AttachProcessButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: AttachProcessConfig process })
+        {
+            // Find currently selected agent
+            Agent? agent = null;
+            foreach (var item in AttachAgentSelector.Items)
+            {
+                if (item is ToggleButton { IsChecked: true, Tag: Agent a })
+                {
+                    agent = a;
+                    break;
+                }
+            }
+
+            if (agent is null) return;
+
+            AttachToProcess(agent, process);
+        }
+    }
+
+    /// <summary>
+    /// Placeholder: attach the running Visual Studio instance to the remote process.
+    /// TODO: implement real VS attach logic.
+    /// </summary>
+    private void AttachToProcess(Agent agent, AttachProcessConfig process)
+    {
+        Log($"[Attach] Attaching to {process.ProcessName} on {agent.Hostname} (CodeType: {process.CodeType.ToDisplayString()}, Solution: {process.SolutionName})");
     }
 }
