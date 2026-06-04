@@ -12,6 +12,37 @@ public static class VisualStudioHelper
     private const int DefaultRemoteDebugPort = 4026;
 
     /// <summary>
+    /// Returns true only when both conditions are met:
+    ///   1. Exactly one VS instance has the given solution open.
+    ///   2. The target process is running on the remote agent.
+    /// </summary>
+    public static bool CanAttach(string agentHostname, AttachProcessConfig process)
+    {
+        try
+        {
+            var instances = GetRunningInstances();
+            var matching = instances
+                .Where(i => !string.IsNullOrEmpty(i.Solution)
+                            && i.Solution.Contains(process.SolutionName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (matching.Count != 1)
+                return false;
+
+            var debugger = (Debugger2)matching[0].Dte.Debugger;
+            var transport = debugger.Transports.Item("Default");
+            var qualifier = $"{agentHostname}:{DefaultRemoteDebugPort}";
+            var processes = debugger.GetProcesses(transport, qualifier);
+
+            return FindProcess(processes, process.ProcessName) is not null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Attaches the best-matching running Visual Studio instance to a remote process.
     /// </summary>
     public static void AttachToRemoteProcess(
@@ -45,9 +76,9 @@ public static class VisualStudioHelper
     }
 
     /// <summary>
-    /// Finds a running VS 2026 instance, preferring one with the given solution open.
+    /// Enumerates all running VS 2026 instances from the ROT.
     /// </summary>
-    private static DTE2 FindVisualStudioInstance(string solutionName, Action<string>? log)
+    private static List<(DTE2 Dte, int Pid, string Solution)> GetRunningInstances()
     {
         int hr = GetRunningObjectTable(0, out var rot);
         if (hr != 0)
@@ -71,16 +102,23 @@ public static class VisualStudioHelper
             if (comObject is not DTE2 dte)
                 continue;
 
-            int pid = ParsePid(displayName);
-            string solution = SafeGetSolution(dte);
-            instances.Add((dte, pid, solution));
+            instances.Add((dte, ParsePid(displayName), SafeGetSolution(dte)));
         }
+
+        return instances;
+    }
+
+    /// <summary>
+    /// Finds a running VS 2026 instance, preferring one with the given solution open.
+    /// </summary>
+    private static DTE2 FindVisualStudioInstance(string solutionName, Action<string>? log)
+    {
+        var instances = GetRunningInstances();
 
         if (instances.Count == 0)
             throw new InvalidOperationException(
                 "No running Visual Studio 2026 instance was found.");
 
-        // Single instance — use it directly.
         if (instances.Count == 1)
         {
             log?.Invoke($"Using Visual Studio (PID {instances[0].Pid}) – {instances[0].Solution}");

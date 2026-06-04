@@ -785,7 +785,7 @@ public partial class MainWindow : Window
 
             foreach (var (_, process) in group)
             {
-                bool running = IsRemoteProcessRunning(agent, process.ProcessName);
+                bool running = IsRemoteProcessRunning(agent, process);
 
                 var btn = new Button
                 {
@@ -825,13 +825,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Placeholder: check if a process is running on a remote agent.
-    /// TODO: implement real remote process check (e.g. via PsExec or WMI).
+    /// Returns true when exactly one VS instance has the solution open AND the process is running remotely.
     /// </summary>
-    private bool IsRemoteProcessRunning(Agent agent, string processName)
+    private bool IsRemoteProcessRunning(Agent agent, AttachProcessConfig process)
     {
-        // Placeholder — always returns false for now
-        return false;
+        return Services.VisualStudioHelper.CanAttach(agent.Hostname, process);
     }
 
     private void AttachProcessButton_Click(object sender, RoutedEventArgs e)
