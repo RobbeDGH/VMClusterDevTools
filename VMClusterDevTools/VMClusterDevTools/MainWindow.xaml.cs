@@ -677,15 +677,15 @@ public partial class MainWindow : Window
 
     private static readonly (string Category, AttachProcessConfig Process)[] AttachProcesses =
     [
-        ("Core", new AttachProcessConfig { DisplayName = "SLNet",         ProcessName = "SLNet",         SolutionName = "SLNet.sln",         CodeType = CodeType.ManagedFramework }),
-        ("Core", new AttachProcessConfig { DisplayName = "SLDataGateway", ProcessName = "SLDataGateway", SolutionName = "SLDataGateway.sln", CodeType = CodeType.Native }),
-        ("Core", new AttachProcessConfig { DisplayName = "SLDataMiner",   ProcessName = "SLDataMiner",   SolutionName = "SLDataMiner.sln",   CodeType = CodeType.Native }),
-        ("Core", new AttachProcessConfig { DisplayName = "SLDMS",         ProcessName = "SLDMS",         SolutionName = "SLDMS.sln",         CodeType = CodeType.Native }),
-        ("Core", new AttachProcessConfig { DisplayName = "SLElement",     ProcessName = "SLElement",     SolutionName = "SLElement.sln",     CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLNet",         ProcessName = "SLNet",         SolutionName = "SLNet",         CodeType = CodeType.ManagedFramework }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDataGateway", ProcessName = "SLDataGateway", SolutionName = "SLDataGateway", CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDataMiner",   ProcessName = "SLDataMiner",   SolutionName = "SLDataMiner",   CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDMS",         ProcessName = "SLDMS",         SolutionName = "SLDMS",         CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLElement",     ProcessName = "SLElement",     SolutionName = "SLElement",     CodeType = CodeType.Native }),
 
-        ("DxMs", new AttachProcessConfig { DisplayName = "Orchestrator",  ProcessName = "DataMiner Orchestrator",  SolutionName = "Orchestrator.sln",  CodeType = CodeType.ManagedCore }),
-        ("DxMs", new AttachProcessConfig { DisplayName = "NodeRecovery",  ProcessName = "DataMiner NodeRecovery",  SolutionName = "NodeRecovery.sln",  CodeType = CodeType.ManagedCore }),
-        ("DxMs", new AttachProcessConfig { DisplayName = "StorageModule", ProcessName = "DataMiner StorageModule", SolutionName = "StorageModule.sln", CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "Orchestrator",  ProcessName = "DataMiner Orchestrator",  SolutionName = "SLOrchestrator",  CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "NodeRecovery",  ProcessName = "DataMiner NodeRecovery",  SolutionName = "NodeRecovery",  CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "StorageModule", ProcessName = "DataMiner StorageModule", SolutionName = "StorageModule", CodeType = CodeType.ManagedCore }),
     ];
 
     private void SyncAttachSelectors()
