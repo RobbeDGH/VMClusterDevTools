@@ -393,6 +393,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
@@ -422,9 +423,29 @@
                     </Grid>
 
                     <!-- Process categories grid -->
-                    <StackPanel x:Name="AttachProcessPanel" Grid.Row="1">
+                    <StackPanel x:Name="AttachProcessPanel" Grid.Row="1" Margin="0,0,0,12">
                         <!-- Populated dynamically -->
                     </StackPanel>
+
+                    <!-- Output log -->
+                    <Grid Grid.Row="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                            <TextBlock Text="Output" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Content="Clear" DockPanel.Dock="Right" HorizontalAlignment="Right" Width="60"
+                                    Padding="8,3" Click="BtnClearAttachLog_Click"/>
+                        </DockPanel>
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1">
+                            <TextBox x:Name="AttachOutputLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas" FontSize="12"
+                                     TextWrapping="Wrap" AcceptsReturn="True"
+                                     Background="{DynamicResource LogBg}" Foreground="{DynamicResource LogFg}"
+                                     BorderThickness="0" Padding="6"/>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
 

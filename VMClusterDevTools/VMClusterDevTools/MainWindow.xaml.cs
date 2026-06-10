@@ -243,6 +243,23 @@ public partial class MainWindow : Window
         OutputLog.ScrollToEnd();
     }
 
+    private void LogAttach(string message)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => LogAttach(message));
+            return;
+        }
+
+        AttachOutputLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+        AttachOutputLog.ScrollToEnd();
+    }
+
+    private void BtnClearAttachLog_Click(object sender, RoutedEventArgs e)
+    {
+        AttachOutputLog.Clear();
+    }
+
     private void SetStatus(string text, string brushKey = "SubtextBrush")
     {
         if (!Dispatcher.CheckAccess())
@@ -890,11 +907,11 @@ public partial class MainWindow : Window
             VisualStudioHelper.AttachToRemoteProcess(
                 agent.Hostname,
                 process,
-                log: msg => Log($"[Attach] {msg}"));
+                log: msg => LogAttach(msg));
         }
         catch (Exception ex)
         {
-            Log($"[Attach] Failed: {ex.Message}");
+            LogAttach($"Failed: {ex.Message}");
         }
     }
 }
