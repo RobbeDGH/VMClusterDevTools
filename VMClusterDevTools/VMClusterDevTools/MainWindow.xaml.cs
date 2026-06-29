@@ -628,10 +628,11 @@ public partial class MainWindow : Window
     private static readonly System.Text.RegularExpressions.Regex s_slLogStartPattern =
         new(@"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\|", System.Text.RegularExpressions.RegexOptions.Compiled);
 
-    private record SLLogEntry(string Level, string Text);
+    private record SLLogEntry(string Level, string[] Fields, string[] ContinuationLines);
 
     private List<SLLogEntry>? _parsedSLEntries;
-    private readonly HashSet<string> _activeFilters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _activeFilters  = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<int>    _visibleColumns = [];
 
     private void LogFileButton_Click(object sender, RoutedEventArgs e)
     {
@@ -672,12 +673,13 @@ public partial class MainWindow : Window
             _activeFilters.Clear();
 
             if (isSLLogFile)
-                {
-                    _parsedSLEntries = ParseSLLogEntries(lines);
-                    LogFilterBar.Visibility = Visibility.Visible;
-                    SetAllFilterChips(true);
-                    RenderSLLogEntries();
-                }
+            {
+                _parsedSLEntries = ParseSLLogEntries(lines);
+                LogFilterBar.Visibility = Visibility.Visible;
+                SetAllFilterChips(true);
+                InitDefaultColumns();
+                RenderSLLogEntries();
+            }
             else
             {
                 _parsedSLEntries = null;
@@ -701,38 +703,59 @@ public partial class MainWindow : Window
 
     private static List<SLLogEntry> ParseSLLogEntries(IEnumerable<string> lines)
     {
-        var entries = new List<SLLogEntry>();
-        var current = new System.Text.StringBuilder();
-        string currentLevel = "DBG";
+        var entries     = new List<SLLogEntry>();
+        string[]? currentFields = null;
+        string currentLevel     = "DBG";
+        var continuations       = new List<string>();
 
         foreach (var line in lines)
         {
             if (s_slLogStartPattern.IsMatch(line))
             {
-                if (current.Length > 0)
-                {
-                    entries.Add(new SLLogEntry(currentLevel, current.ToString()));
-                    current.Clear();
-                }
-                current.Append(line);
+                if (currentFields != null)
+                    entries.Add(new SLLogEntry(currentLevel, currentFields, [.. continuations]));
+
                 var parts = line.Split('|', 8);
+                currentFields = new string[8];
+                for (int i = 0; i < 8; i++)
+                    currentFields[i] = i < parts.Length ? parts[i] : "";
                 currentLevel = parts.Length > 5 ? parts[5].Trim() : "DBG";
+                continuations.Clear();
             }
-            else if (current.Length > 0)
+            else if (currentFields != null)
             {
-                current.Append(Environment.NewLine).Append(line);
+                continuations.Add(line);
             }
             else
             {
-                // Pre-header line (e.g. BOM or empty lines at file start)
-                entries.Add(new SLLogEntry("DBG", line));
+                // Pre-header line (e.g. BOM or empty lines at start)
+                var fields = new string[8];
+                fields[7] = line;
+                entries.Add(new SLLogEntry("DBG", fields, []));
             }
         }
 
-        if (current.Length > 0)
-            entries.Add(new SLLogEntry(currentLevel, current.ToString()));
+        if (currentFields != null)
+            entries.Add(new SLLogEntry(currentLevel, currentFields, [.. continuations]));
 
         return entries;
+    }
+
+    private string BuildDisplayLine(SLLogEntry entry)
+    {
+        var parts = entry.Fields
+            .Select((field, i) => (field, i))
+            .Where(x => _visibleColumns.Contains(x.i))
+            .Select(x => x.field);
+
+        var sb = new System.Text.StringBuilder(string.Join("|", parts));
+
+        // Continuation lines belong to the content column (7)
+        if (_visibleColumns.Contains(7))
+            foreach (var line in entry.ContinuationLines)
+                sb.Append(Environment.NewLine).Append(line);
+
+        return sb.ToString();
     }
 
     private void RenderSLLogEntries()
@@ -743,12 +766,12 @@ public partial class MainWindow : Window
 
         if (_parsedSLEntries is null) return;
 
-        // Empty _activeFilters = show nothing; use All button to show everything.
         foreach (var entry in _parsedSLEntries.Where(e => _activeFilters.Contains(e.Level)))
         {
+            var text = BuildDisplayLine(entry);
             var brush = GetLogLevelBrush(entry.Level);
             doc.Blocks.Add(new System.Windows.Documents.Paragraph(
-                new System.Windows.Documents.Run(entry.Text) { Foreground = brush })
+                new System.Windows.Documents.Run(text) { Foreground = brush })
             {
                 Margin = new Thickness(0),
             });
@@ -765,16 +788,16 @@ public partial class MainWindow : Window
         _     => (Brush)FindResource("TextBrush"),
     };
 
+    // ── Level filter helpers ──────────────────────────────────────────────────
+
     private void SetAllFilterChips(bool isChecked)
     {
         FilterErr.IsChecked = isChecked;
-        FilterWrn.IsChecked = isChecked;
         FilterInf.IsChecked = isChecked;
         FilterDbg.IsChecked = isChecked;
         if (isChecked)
         {
             _activeFilters.Add("ERR");
-            _activeFilters.Add("WRN");
             _activeFilters.Add("INF");
             _activeFilters.Add("DBG");
         }
@@ -809,6 +832,66 @@ public partial class MainWindow : Window
         RenderSLLogEntries();
     }
 
+    // ── Column visibility helpers ─────────────────────────────────────────────
+
+    // Default: show datetime(0), tid(3), location(4), type(5), level(6), content(7)
+    private static readonly int[] s_defaultColumns = [0, 3, 4, 5, 6, 7];
+
+    private void InitDefaultColumns()
+    {
+        _visibleColumns.Clear();
+        foreach (var col in s_defaultColumns) _visibleColumns.Add(col);
+
+        ColDatetime.IsChecked = _visibleColumns.Contains(0);
+        ColProcess.IsChecked  = _visibleColumns.Contains(1);
+        ColPid.IsChecked      = _visibleColumns.Contains(2);
+        ColTid.IsChecked      = _visibleColumns.Contains(3);
+        ColLocation.IsChecked = _visibleColumns.Contains(4);
+        ColType.IsChecked     = _visibleColumns.Contains(5);
+        ColLevel.IsChecked    = _visibleColumns.Contains(6);
+        ColContent.IsChecked  = _visibleColumns.Contains(7);
+    }
+
+    private void SetAllColumnChips(bool isChecked)
+    {
+        ColDatetime.IsChecked = isChecked;
+        ColProcess.IsChecked  = isChecked;
+        ColPid.IsChecked      = isChecked;
+        ColTid.IsChecked      = isChecked;
+        ColLocation.IsChecked = isChecked;
+        ColType.IsChecked     = isChecked;
+        ColLevel.IsChecked    = isChecked;
+        ColContent.IsChecked  = isChecked;
+        if (isChecked)
+            for (int i = 0; i <= 7; i++) _visibleColumns.Add(i);
+        else
+            _visibleColumns.Clear();
+    }
+
+    private void BtnColAll_Click(object sender, RoutedEventArgs e)
+    {
+        SetAllColumnChips(true);
+        RenderSLLogEntries();
+    }
+
+    private void BtnColNone_Click(object sender, RoutedEventArgs e)
+    {
+        SetAllColumnChips(false);
+        RenderSLLogEntries();
+    }
+
+    private void ColumnButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton btn || !int.TryParse(btn.Tag?.ToString(), out int col)) return;
+
+        if (btn.IsChecked == true)
+            _visibleColumns.Add(col);
+        else
+            _visibleColumns.Remove(col);
+
+        RenderSLLogEntries();
+    }
+
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         LogPreviewBorder.Visibility = Visibility.Collapsed;
@@ -816,6 +899,7 @@ public partial class MainWindow : Window
         LogFilterBar.Visibility = Visibility.Collapsed;
         _parsedSLEntries = null;
         _activeFilters.Clear();
+        _visibleColumns.Clear();
     }
 
     private void LogFolderButton_Click(object sender, RoutedEventArgs e)
