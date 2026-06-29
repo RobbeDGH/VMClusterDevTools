@@ -380,26 +380,26 @@ public partial class MainWindow : Window
 
     // ── Logs page ─────────────────────────────────────────────────────────────
 
-    private static readonly (string Category, string FileName, string PathTemplate)[] LogFiles =
+    private static readonly (string Category, string FileName, string PathTemplate, bool IsSLLogFile)[] LogFiles =
     [
-        ("Folders", "Logging",                      @"\\{agent}\Skyline DataMiner\Logging\"),
-        ("Folders", "DxMs (Data)",                  @"\\{agent}\DxMs (Data)\"),
+        ("Folders", "Logging",                      @"\\{agent}\Skyline DataMiner\Logging\",                                                            false),
+        ("Folders", "DxMs (Data)",                  @"\\{agent}\DxMs (Data)\",                                                                          false),
 
-        ("Native", "SLErrors.txt",                  @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt"),
-        ("Native", "SLWatchdog2.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt"),
-        ("Native", "SLDataMiner.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt"),
-        ("Native", "SLDMS.txt",                     @"\\{agent}\Skyline DataMiner\Logging\SLDMS.txt"),
-        ("Native", "SLElement.txt",                 @"\\{agent}\Skyline DataMiner\Logging\SLElement.txt"),
-        ("Native", "SLSwarming.txt",                @"\\{agent}\Skyline DataMiner\Logging\SLSwarming.txt"),
+        ("Native", "SLErrors.txt",                  @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt",                                                 true),
+        ("Native", "SLWatchdog2.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt",                                              false),
+        ("Native", "SLDataMiner.txt",               @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt",                                              true),
+        ("Native", "SLDMS.txt",                     @"\\{agent}\Skyline DataMiner\Logging\SLDMS.txt",                                                    true),
+        ("Native", "SLElement.txt",                 @"\\{agent}\Skyline DataMiner\Logging\SLElement.txt",                                                true),
+        ("Native", "SLSwarming.txt",                @"\\{agent}\Skyline DataMiner\Logging\SLSwarming.txt",                                               true),
 
-        ("Managed", "SLNet.txt",                    @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt"),
-        ("Managed", "SLDBConnection.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt"),
-        ("Managed", "SLCloudStorage.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt"),
+        ("Managed", "SLNet.txt",                    @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt",                                                    false),
+        ("Managed", "SLDBConnection.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt",                                           false),
+        ("Managed", "SLCloudStorage.txt",           @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt",                                           false),
 
-        ("DxMs",    "SLOrchestrator.txt",            @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt"),
-        ("DxMs",    "StorageModule.txt",             @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt"),
-        ("DxMs",    "NodeRecovery.txt",              @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt"),
-        ("DxMs",    "SLAPIGateway.txt",              @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt"),
+        ("DxMs",    "SLOrchestrator.txt",            @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt",                            false),
+        ("DxMs",    "StorageModule.txt",             @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt",                  false),
+        ("DxMs",    "NodeRecovery.txt",              @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt",                    false),
+        ("DxMs",    "SLAPIGateway.txt",              @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt",                                false),
     ];
 
     private void SyncLogSelectors()
@@ -506,7 +506,7 @@ public partial class MainWindow : Window
 
             bool isFolder = group.Key == "Folders";
 
-            foreach (var (_, fileName, template) in group)
+            foreach (var (_, fileName, template, isSLLogFile) in group)
             {
                 var resolvedPath = template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
                 bool exists = false;
@@ -521,7 +521,7 @@ public partial class MainWindow : Window
                 {
                     Style = logFileBtnStyle,
                     Cursor = System.Windows.Input.Cursors.Hand,
-                    Tag = resolvedPath,
+                    Tag = new LogFileButtonData(resolvedPath, isSLLogFile),
                     ToolTip = resolvedPath,
                 };
 
@@ -562,7 +562,7 @@ public partial class MainWindow : Window
                             Content = "BAK",
                             Style = logFileSecBtnStyle,
                             Cursor = System.Windows.Input.Cursors.Hand,
-                            Tag = bakPath,
+                            Tag = new LogFileButtonData(bakPath, isSLLogFile),
                             ToolTip = bakPath,
                         };
                         bakBtn.Click += LogFileButton_Click;
@@ -599,7 +599,7 @@ public partial class MainWindow : Window
                                     Content = label,
                                     Style = logFileSecBtnStyle,
                                     Cursor = System.Windows.Input.Cursors.Hand,
-                                    Tag = rollover,
+                                    Tag = new LogFileButtonData(rollover, isSLLogFile),
                                     ToolTip = rollover,
                                 };
                                 rollBtn.Click += LogFileButton_Click;
@@ -621,30 +621,39 @@ public partial class MainWindow : Window
         LogFilePanel.Children.Add(grid);
     }
 
-    private const int LogPreviewLineCount = 200;
+    private const int LogPreviewLineCount = 10_000;
+
+    private record LogFileButtonData(string Path, bool IsSLLogFile);
+
+    private static readonly System.Text.RegularExpressions.Regex s_slLogStartPattern =
+        new(@"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\|", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private record SLLogEntry(string Level, string Text);
+
+    private List<SLLogEntry>? _parsedSLEntries;
+    private readonly HashSet<string> _activeFilters = new(StringComparer.OrdinalIgnoreCase);
 
     private void LogFileButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string path })
-        {
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    Log($"Failed to open log file: {ex.Message}");
-                }
-                return;
-            }
+        if (sender is not Button { Tag: LogFileButtonData data }) return;
 
-            ShowLogPreview(path);
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(data.Path) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Log($"Failed to open log file: {ex.Message}");
+            }
+            return;
         }
+
+        ShowLogPreview(data.Path, data.IsSLLogFile);
     }
 
-    private void ShowLogPreview(string path)
+    private void ShowLogPreview(string path, bool isSLLogFile)
     {
         try
         {
@@ -655,13 +664,34 @@ public partial class MainWindow : Window
                 allLines.Add(line);
 
             var lines = allLines.Count > LogPreviewLineCount
-                ? allLines.Skip(allLines.Count - LogPreviewLineCount)
+                ? allLines.Skip(allLines.Count - LogPreviewLineCount).ToList()
                 : allLines;
 
             LogPreviewTitle.Text = System.IO.Path.GetFileName(path);
-            LogPreviewText.Text = string.Join(Environment.NewLine, lines);
             LogPreviewBorder.Visibility = Visibility.Visible;
-            LogPreviewText.ScrollToEnd();
+            _activeFilters.Clear();
+
+            if (isSLLogFile)
+                {
+                    _parsedSLEntries = ParseSLLogEntries(lines);
+                    LogFilterBar.Visibility = Visibility.Visible;
+                    SetAllFilterChips(true);
+                    RenderSLLogEntries();
+                }
+            else
+            {
+                _parsedSLEntries = null;
+                LogFilterBar.Visibility = Visibility.Collapsed;
+                var doc = LogPreviewText.Document;
+                doc.Blocks.Clear();
+                doc.PageWidth = 100_000;
+                doc.Blocks.Add(new System.Windows.Documents.Paragraph(
+                    new System.Windows.Documents.Run(string.Join(Environment.NewLine, lines)))
+                {
+                    Margin = new Thickness(0),
+                });
+                LogPreviewText.ScrollToEnd();
+            }
         }
         catch (Exception ex)
         {
@@ -669,10 +699,123 @@ public partial class MainWindow : Window
         }
     }
 
+    private static List<SLLogEntry> ParseSLLogEntries(IEnumerable<string> lines)
+    {
+        var entries = new List<SLLogEntry>();
+        var current = new System.Text.StringBuilder();
+        string currentLevel = "DBG";
+
+        foreach (var line in lines)
+        {
+            if (s_slLogStartPattern.IsMatch(line))
+            {
+                if (current.Length > 0)
+                {
+                    entries.Add(new SLLogEntry(currentLevel, current.ToString()));
+                    current.Clear();
+                }
+                current.Append(line);
+                var parts = line.Split('|', 8);
+                currentLevel = parts.Length > 5 ? parts[5].Trim() : "DBG";
+            }
+            else if (current.Length > 0)
+            {
+                current.Append(Environment.NewLine).Append(line);
+            }
+            else
+            {
+                // Pre-header line (e.g. BOM or empty lines at file start)
+                entries.Add(new SLLogEntry("DBG", line));
+            }
+        }
+
+        if (current.Length > 0)
+            entries.Add(new SLLogEntry(currentLevel, current.ToString()));
+
+        return entries;
+    }
+
+    private void RenderSLLogEntries()
+    {
+        var doc = LogPreviewText.Document;
+        doc.Blocks.Clear();
+        doc.PageWidth = 100_000;
+
+        if (_parsedSLEntries is null) return;
+
+        // Empty _activeFilters = show nothing; use All button to show everything.
+        foreach (var entry in _parsedSLEntries.Where(e => _activeFilters.Contains(e.Level)))
+        {
+            var brush = GetLogLevelBrush(entry.Level);
+            doc.Blocks.Add(new System.Windows.Documents.Paragraph(
+                new System.Windows.Documents.Run(entry.Text) { Foreground = brush })
+            {
+                Margin = new Thickness(0),
+            });
+        }
+
+        LogPreviewText.ScrollToEnd();
+    }
+
+    private Brush GetLogLevelBrush(string level) => level switch
+    {
+        "ERR" => (Brush)FindResource("RedBrush"),
+        "WRN" => (Brush)FindResource("OrangeBrush"),
+        "DBG" => (Brush)FindResource("SubtextBrush"),
+        _     => (Brush)FindResource("TextBrush"),
+    };
+
+    private void SetAllFilterChips(bool isChecked)
+    {
+        FilterErr.IsChecked = isChecked;
+        FilterWrn.IsChecked = isChecked;
+        FilterInf.IsChecked = isChecked;
+        FilterDbg.IsChecked = isChecked;
+        if (isChecked)
+        {
+            _activeFilters.Add("ERR");
+            _activeFilters.Add("WRN");
+            _activeFilters.Add("INF");
+            _activeFilters.Add("DBG");
+        }
+        else
+        {
+            _activeFilters.Clear();
+        }
+    }
+
+    private void BtnFilterAll_Click(object sender, RoutedEventArgs e)
+    {
+        SetAllFilterChips(true);
+        RenderSLLogEntries();
+    }
+
+    private void BtnFilterNone_Click(object sender, RoutedEventArgs e)
+    {
+        SetAllFilterChips(false);
+        RenderSLLogEntries();
+    }
+
+    private void FilterButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton btn || _parsedSLEntries is null) return;
+
+        var level = btn.Content?.ToString() ?? "";
+        if (btn.IsChecked == true)
+            _activeFilters.Add(level);
+        else
+            _activeFilters.Remove(level);
+
+        RenderSLLogEntries();
+    }
+
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         LogPreviewBorder.Visibility = Visibility.Collapsed;
-        LogPreviewText.Text = "";
+        LogPreviewText.Document.Blocks.Clear();
+        LogFilterBar.Visibility = Visibility.Collapsed;
+        _parsedSLEntries = null;
+        _activeFilters.Clear();
     }
 
     private void LogFolderButton_Click(object sender, RoutedEventArgs e)

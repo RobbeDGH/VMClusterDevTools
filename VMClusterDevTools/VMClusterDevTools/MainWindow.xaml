@@ -369,6 +369,7 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <DockPanel Grid.Row="0" Margin="6,4">
@@ -377,12 +378,35 @@
                                 <Button Content="✕" DockPanel.Dock="Right" HorizontalAlignment="Right"
                                         Padding="6,2" FontSize="10" Click="LogPreviewClose_Click"/>
                             </DockPanel>
-                            <TextBox x:Name="LogPreviewText" Grid.Row="1" IsReadOnly="True"
-                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                     FontFamily="Cascadia Mono,Consolas" FontSize="12"
-                                     TextWrapping="NoWrap" AcceptsReturn="True"
-                                     Background="{DynamicResource LogBg}" Foreground="{DynamicResource LogFg}"
-                                     BorderThickness="0" Padding="6"/>
+                            <!-- Filter bar — only shown for SL-format log files -->
+                            <WrapPanel x:Name="LogFilterBar" Grid.Row="1"
+                                       Margin="6,2,6,4" Visibility="Collapsed">
+                                <TextBlock Text="Show:" Margin="2,0,8,0" VerticalAlignment="Center"
+                                           FontSize="11" Foreground="{DynamicResource SubtextBrush}"/>
+                                <StackPanel Margin="0,3,8,0" Width="38">
+                                    <Button Content="All" Height="14" Padding="0" FontSize="10" Margin="0,0,0,2"
+                                            Click="BtnFilterAll_Click"/>
+                                    <Button Content="None" Height="14" Padding="0" FontSize="10"
+                                            Click="BtnFilterNone_Click"/>
+                                </StackPanel>
+                                <ToggleButton x:Name="FilterErr" Content="ERR"
+                                              Style="{StaticResource ToggleChipStyle}"
+                                              Padding="10,4" Margin="2,2" Click="FilterButton_Click"/>
+                                <ToggleButton x:Name="FilterWrn" Content="WRN"
+                                              Style="{StaticResource ToggleChipStyle}"
+                                              Padding="10,4" Margin="2,2" Click="FilterButton_Click"/>
+                                <ToggleButton x:Name="FilterInf" Content="INF"
+                                              Style="{StaticResource ToggleChipStyle}"
+                                              Padding="10,4" Margin="2,2" Click="FilterButton_Click"/>
+                                <ToggleButton x:Name="FilterDbg" Content="DBG"
+                                              Style="{StaticResource ToggleChipStyle}"
+                                              Padding="10,4" Margin="2,2" Click="FilterButton_Click"/>
+                            </WrapPanel>
+                            <RichTextBox x:Name="LogPreviewText" Grid.Row="2" IsReadOnly="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         FontFamily="Cascadia Mono,Consolas" FontSize="12"
+                                         Background="{DynamicResource LogBg}" Foreground="{DynamicResource TextBrush}"
+                                         BorderThickness="0" Padding="6"/>
                         </Grid>
                     </Border>
                 </Grid>

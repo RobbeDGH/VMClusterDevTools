@@ -14,7 +14,7 @@
     <SolidColorBrush x:Key="RedBrush"       Color="#d20f39"/>
     <SolidColorBrush x:Key="OrangeBrush"    Color="#fe640b"/>
     <SolidColorBrush x:Key="LogBg"          Color="#e6e9ef"/>
-    <SolidColorBrush x:Key="LogFg"          Color="#1e6a07"/>
+    <SolidColorBrush x:Key="LogFg"          Color="#4c4f69"/>
     <SolidColorBrush x:Key="AccentFgBrush"  Color="#eff1f5"/>
     <!-- Chip checked state colours -->
     <SolidColorBrush x:Key="ChipCheckedBg"  Color="#1e66f5"/>
