@@ -1,0 +1,252 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using VMClusterDevTools.Models;
+using VMClusterDevTools.Services;
+
+namespace VMClusterDevTools.Views;
+
+public partial class AttachView : UserControl
+{
+    private static readonly (string Category, AttachProcessConfig Process)[] AttachProcesses =
+    [
+        ("Core", new AttachProcessConfig { DisplayName = "SLNet", ProcessName = "SLNet", SolutionName = "SLNet", CodeType = CodeType.ManagedFramework }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDataGateway", ProcessName = "SLDataGateway", SolutionName = "SLDataGateway", CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDataMiner", ProcessName = "SLDataMiner", SolutionName = "SLDataMiner", CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLDMS", ProcessName = "SLDMS", SolutionName = "SLDMS", CodeType = CodeType.Native }),
+        ("Core", new AttachProcessConfig { DisplayName = "SLElement", ProcessName = "SLElement", SolutionName = "SLElement", CodeType = CodeType.Native }),
+
+        ("DxMs", new AttachProcessConfig { DisplayName = "Orchestrator", ProcessName = "DataMiner Orchestrator", SolutionName = "SLOrchestrator", CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "NodeRecovery", ProcessName = "DataMiner NodeRecovery", SolutionName = "NodeRecovery", CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "StorageModule", ProcessName = "DataMiner StorageModule", SolutionName = "StorageModule", CodeType = CodeType.ManagedCore }),
+    ];
+
+    private AppConfig _appConfig = new();
+
+    public AttachView()
+    {
+        InitializeComponent();
+    }
+
+    public void Activate(AppConfig config, Cluster? selectedCluster)
+    {
+        _appConfig = config;
+        AttachClusterSelector.ItemsSource = _appConfig.Clusters;
+
+        var toSelect = selectedCluster ?? _appConfig.Clusters.FirstOrDefault();
+        if (toSelect is not null)
+        {
+            AttachClusterSelector.SelectedItem = null;
+            AttachClusterSelector.SelectedItem = toSelect;
+        }
+        else
+        {
+            AttachClusterSelector.SelectedItem = null;
+            AttachAgentSelector.Items.Clear();
+            PopulateAttachProcesses(null);
+        }
+    }
+
+    private void AttachClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AttachClusterSelector.SelectedItem is Cluster cluster)
+        {
+            PopulateAttachAgentButtons(cluster.Agents);
+            if (cluster.Agents.Count > 0)
+                SelectAttachAgent(cluster.Agents[0]);
+            else
+                PopulateAttachProcesses(null);
+        }
+    }
+
+    private void PopulateAttachAgentButtons(List<Agent> agents)
+    {
+        AttachAgentSelector.Items.Clear();
+        foreach (var agent in agents)
+        {
+            var tb = new ToggleButton
+            {
+                Content = agent.Hostname,
+                Tag = agent,
+                Style = (Style)FindResource("ToggleChipStyle"),
+            };
+            tb.Checked += AttachAgentToggle_Checked;
+            AttachAgentSelector.Items.Add(tb);
+        }
+    }
+
+    private void SelectAttachAgent(Agent agent)
+    {
+        foreach (var item in AttachAgentSelector.Items)
+        {
+            if (item is ToggleButton tb)
+                tb.IsChecked = ReferenceEquals(tb.Tag, agent);
+        }
+
+        PopulateAttachProcesses(agent);
+    }
+
+    private void AttachAgentToggle_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton clicked)
+            return;
+
+        foreach (var item in AttachAgentSelector.Items)
+        {
+            if (item is ToggleButton tb && tb != clicked)
+                tb.IsChecked = false;
+        }
+
+        PopulateAttachProcesses(clicked.Tag as Agent);
+    }
+
+    private void PopulateAttachProcesses(Agent? agent)
+    {
+        AttachProcessPanel.Children.Clear();
+
+        if (agent is null)
+            return;
+
+        var categories = AttachProcesses.GroupBy(p => p.Category).ToList();
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        for (int i = 0; i < categories.Count; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var logFileBtnStyle = (Style)FindResource("LogFileButtonStyle");
+        var indicators = new List<(TextBlock Indicator, AttachProcessConfig Process)>();
+
+        for (int col = 0; col < categories.Count; col++)
+        {
+            var group = categories[col];
+
+            var header = new TextBlock
+            {
+                Text = group.Key,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 32, 6),
+            };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            Grid.SetRow(header, 0);
+            Grid.SetColumn(header, col);
+            grid.Children.Add(header);
+
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 32, 0) };
+
+            foreach (var (_, process) in group)
+            {
+                var btn = new Button
+                {
+                    Style = logFileBtnStyle,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Tag = process,
+                    ToolTip = $"{process.ProcessName} ({process.CodeType.ToDisplayString()})\nSolution: {process.SolutionName}",
+                };
+
+                var sp = new StackPanel { Orientation = Orientation.Horizontal };
+                var indicator = new TextBlock
+                {
+                    Text = "…",
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                indicator.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
+
+                sp.Children.Add(indicator);
+                sp.Children.Add(new TextBlock
+                {
+                    Text = process.DisplayName,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+
+                btn.Content = sp;
+                btn.Click += AttachProcessButton_Click;
+                stack.Children.Add(btn);
+
+                indicators.Add((indicator, process));
+            }
+
+            Grid.SetRow(stack, 1);
+            Grid.SetColumn(stack, col);
+            grid.Children.Add(stack);
+        }
+
+        AttachProcessPanel.Children.Add(grid);
+        _ = RefreshAttachIndicatorsAsync(agent, indicators);
+    }
+
+    private async Task RefreshAttachIndicatorsAsync(Agent agent, List<(TextBlock Indicator, AttachProcessConfig Process)> indicators)
+    {
+        var currentPanel = AttachProcessPanel.Children.Count > 0
+            ? AttachProcessPanel.Children[0]
+            : null;
+
+        var hostname = agent.Hostname;
+
+        foreach (var (indicator, process) in indicators)
+        {
+            bool canAttach = await Task.Run(() => VisualStudioHelper.CanAttach(hostname, process));
+
+            if (AttachProcessPanel.Children.Count == 0 || AttachProcessPanel.Children[0] != currentPanel)
+                return;
+
+            indicator.Text = canAttach ? "\u2714" : "\u2718";
+            indicator.SetResourceReference(TextBlock.ForegroundProperty, canAttach ? "GreenBrush" : "RedBrush");
+        }
+    }
+
+    private void AttachProcessButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: AttachProcessConfig process })
+        {
+            Agent? agent = null;
+            foreach (var item in AttachAgentSelector.Items)
+            {
+                if (item is ToggleButton { IsChecked: true, Tag: Agent a })
+                {
+                    agent = a;
+                    break;
+                }
+            }
+
+            if (agent is null)
+                return;
+
+            AttachToProcess(agent, process);
+        }
+    }
+
+    private void AttachToProcess(Agent agent, AttachProcessConfig process)
+    {
+        try
+        {
+            VisualStudioHelper.AttachToRemoteProcess(agent.Hostname, process, msg => LogAttach(msg));
+        }
+        catch (Exception ex)
+        {
+            LogAttach($"Failed: {ex.Message}");
+        }
+    }
+
+    private void LogAttach(string message)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => LogAttach(message));
+            return;
+        }
+
+        AttachOutputLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+        AttachOutputLog.ScrollToEnd();
+    }
+
+    private void BtnClearAttachLog_Click(object sender, RoutedEventArgs e)
+    {
+        AttachOutputLog.Clear();
+    }
+}
