@@ -631,6 +631,7 @@ public partial class MainWindow : Window
     private record SLLogEntry(string Level, string[] Fields, string[] ContinuationLines);
 
     private List<SLLogEntry>? _parsedSLEntries;
+    private List<string>?    _plainLogLines;
     private readonly HashSet<string> _activeFilters  = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<int>    _visibleColumns = [];
 
@@ -670,11 +671,14 @@ public partial class MainWindow : Window
 
             LogPreviewTitle.Text = System.IO.Path.GetFileName(path);
             LogPreviewBorder.Visibility = Visibility.Visible;
+            LogSearchBox.Visibility = Visibility.Visible;
+            LogSearchBox.Text = "";
             _activeFilters.Clear();
 
             if (isSLLogFile)
             {
-                _parsedSLEntries = ParseSLLogEntries(lines);
+                _plainLogLines    = null;
+                _parsedSLEntries  = ParseSLLogEntries(lines);
                 BtnToggleFilters.Visibility = Visibility.Visible;
                 LogFilterBar.Visibility = Visibility.Collapsed;
                 SetAllFilterChips(true);
@@ -684,16 +688,10 @@ public partial class MainWindow : Window
             else
             {
                 _parsedSLEntries = null;
+                _plainLogLines   = lines;
+                BtnToggleFilters.Visibility = Visibility.Collapsed;
                 LogFilterBar.Visibility = Visibility.Collapsed;
-                var doc = LogPreviewText.Document;
-                doc.Blocks.Clear();
-                doc.PageWidth = 100_000;
-                doc.Blocks.Add(new System.Windows.Documents.Paragraph(
-                    new System.Windows.Documents.Run(string.Join(Environment.NewLine, lines)))
-                {
-                    Margin = new Thickness(0),
-                });
-                LogPreviewText.ScrollToEnd();
+                RenderPlainLog();
             }
         }
         catch (Exception ex)
@@ -767,7 +765,11 @@ public partial class MainWindow : Window
 
         if (_parsedSLEntries is null) return;
 
-        foreach (var entry in _parsedSLEntries.Where(e => _activeFilters.Contains(e.Level)))
+        var search = LogSearchBox.Text;
+
+        foreach (var entry in _parsedSLEntries
+            .Where(e => _activeFilters.Contains(e.Level))
+            .Where(e => MatchesSearch(e, search)))
         {
             var text = BuildDisplayLine(entry);
             var brush = GetLogLevelBrush(entry.Level);
@@ -779,6 +781,16 @@ public partial class MainWindow : Window
         }
 
         LogPreviewText.ScrollToEnd();
+    }
+
+    private static bool MatchesSearch(SLLogEntry entry, string search)
+    {
+        if (string.IsNullOrEmpty(search)) return true;
+        foreach (var field in entry.Fields)
+            if (field.Contains(search, StringComparison.OrdinalIgnoreCase)) return true;
+        foreach (var line in entry.ContinuationLines)
+            if (line.Contains(search, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     private Brush GetLogLevelBrush(string level) => level switch
@@ -900,13 +912,45 @@ public partial class MainWindow : Window
             : Visibility.Visible;
     }
 
+    private void LogSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_parsedSLEntries is not null)
+            RenderSLLogEntries();
+        else if (_plainLogLines is not null)
+            RenderPlainLog();
+    }
+
+    private void RenderPlainLog()
+    {
+        var doc = LogPreviewText.Document;
+        doc.Blocks.Clear();
+        doc.PageWidth = 100_000;
+
+        if (_plainLogLines is null) return;
+
+        var search = LogSearchBox.Text;
+        var lines  = string.IsNullOrEmpty(search)
+            ? _plainLogLines
+            : _plainLogLines.Where(l => l.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+        doc.Blocks.Add(new System.Windows.Documents.Paragraph(
+            new System.Windows.Documents.Run(string.Join(Environment.NewLine, lines)))
+        {
+            Margin = new Thickness(0),
+        });
+        LogPreviewText.ScrollToEnd();
+    }
+
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         LogPreviewBorder.Visibility = Visibility.Collapsed;
         LogPreviewText.Document.Blocks.Clear();
         LogFilterBar.Visibility = Visibility.Collapsed;
         BtnToggleFilters.Visibility = Visibility.Collapsed;
+        LogSearchBox.Visibility = Visibility.Collapsed;
+        LogSearchBox.Text = "";
         _parsedSLEntries = null;
+        _plainLogLines   = null;
         _activeFilters.Clear();
         _visibleColumns.Clear();
     }
