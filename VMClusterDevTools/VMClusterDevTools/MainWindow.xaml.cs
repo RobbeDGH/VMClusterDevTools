@@ -675,7 +675,8 @@ public partial class MainWindow : Window
             if (isSLLogFile)
             {
                 _parsedSLEntries = ParseSLLogEntries(lines);
-                LogFilterBar.Visibility = Visibility.Visible;
+                BtnToggleFilters.Visibility = Visibility.Visible;
+                LogFilterBar.Visibility = Visibility.Collapsed;
                 SetAllFilterChips(true);
                 InitDefaultColumns();
                 RenderSLLogEntries();
@@ -892,11 +893,19 @@ public partial class MainWindow : Window
         RenderSLLogEntries();
     }
 
+    private void BtnToggleFilters_Click(object sender, RoutedEventArgs e)
+    {
+        LogFilterBar.Visibility = LogFilterBar.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         LogPreviewBorder.Visibility = Visibility.Collapsed;
         LogPreviewText.Document.Blocks.Clear();
         LogFilterBar.Visibility = Visibility.Collapsed;
+        BtnToggleFilters.Visibility = Visibility.Collapsed;
         _parsedSLEntries = null;
         _activeFilters.Clear();
         _visibleColumns.Clear();

@@ -373,10 +373,15 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <DockPanel Grid.Row="0" Margin="6,4">
-                                <TextBlock x:Name="LogPreviewTitle" Foreground="{DynamicResource TextBrush}"
-                                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
                                 <Button Content="✕" DockPanel.Dock="Right" HorizontalAlignment="Right"
                                         Padding="6,2" FontSize="10" Click="LogPreviewClose_Click"/>
+                                <Button x:Name="BtnToggleFilters" DockPanel.Dock="Right"
+                                        Content="&#xE71C;" FontFamily="Segoe MDL2 Assets"
+                                        Padding="6,2" FontSize="12" Margin="0,0,4,0"
+                                        Visibility="Collapsed" Click="BtnToggleFilters_Click"
+                                        ToolTip="Toggle filters"/>
+                                <TextBlock x:Name="LogPreviewTitle" Foreground="{DynamicResource TextBrush}"
+                                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
                             </DockPanel>
                             <!-- Filter bar — only shown for SL-format log files -->
                             <WrapPanel x:Name="LogFilterBar" Grid.Row="1"
