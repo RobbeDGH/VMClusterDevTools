@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 
@@ -11,6 +12,11 @@ public partial class DeployView : UserControl
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
     private CancellationTokenSource? _cts;
+
+    // Maps agent hostname → its tab TextBox
+    private readonly Dictionary<string, TextBox> _agentLogBoxes = new();
+    // Maps agent hostname → its TabItem
+    private readonly Dictionary<string, TabItem> _agentTabs = new();
 
     public static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
     public static string LastActionsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-actions");
@@ -80,12 +86,9 @@ public partial class DeployView : UserControl
 
     private void SetAllAgents(bool enabled)
     {
-        if (_selectedCluster is null)
-            return;
-
+        if (_selectedCluster is null) return;
         foreach (var agent in _selectedCluster.Agents)
             agent.Enabled = enabled;
-
         AgentList.ItemsSource = null;
         AgentList.ItemsSource = _selectedCluster.Agents;
         SaveLastAgents();
@@ -99,46 +102,93 @@ public partial class DeployView : UserControl
     {
         foreach (var action in _appConfig.Actions)
             action.Enabled = enabled;
-
         ActionList.ItemsSource = null;
         ActionList.ItemsSource = _appConfig.Actions;
         SaveLastActions();
     }
 
-    private void Log(string message)
+    // ── Tab management ──────────────────────────────────────────────
+
+    private void PrepareAgentTabs(IEnumerable<Agent> agents)
+    {
+        AgentTabs.Items.Clear();
+        _agentLogBoxes.Clear();
+        _agentTabs.Clear();
+
+        foreach (var agent in agents)
+        {
+            var textBox = new TextBox
+            {
+                IsReadOnly = true,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontFamily = new FontFamily("Cascadia Mono,Consolas"),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                AcceptsReturn = true,
+                Background = TryFindResource("LogBg") as Brush ?? Brushes.Black,
+                Foreground = TryFindResource("LogFg") as Brush ?? Brushes.White,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(6),
+            };
+
+            var tab = new TabItem
+            {
+                Header = agent.Hostname,
+                Content = textBox,
+                Style = TryFindResource("ChromeTabItemStyle") as Style,
+            };
+
+            AgentTabs.Items.Add(tab);
+            _agentLogBoxes[agent.Hostname] = textBox;
+            _agentTabs[agent.Hostname] = tab;
+        }
+
+        if (AgentTabs.Items.Count > 0)
+            AgentTabs.SelectedIndex = 0;
+    }
+
+    private Action<string> GetAgentLogger(Agent agent)
+    {
+        return message =>
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.Invoke(() => GetAgentLogger(agent)(message));
+                return;
+            }
+
+            if (!_agentLogBoxes.TryGetValue(agent.Hostname, out var box)) return;
+            box.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+            box.ScrollToEnd();
+        };
+    }
+
+    private void UpdateAgentTabHeader(Agent agent, int stepsDone, int totalSteps)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.Invoke(() => Log(message));
+            Dispatcher.Invoke(() => UpdateAgentTabHeader(agent, stepsDone, totalSteps));
             return;
         }
 
-        OutputLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
-        OutputLog.ScrollToEnd();
+        if (_agentTabs.TryGetValue(agent.Hostname, out var tab))
+            tab.Header = $"{agent.Hostname} {stepsDone}/{totalSteps}";
     }
 
-    private void SetStatus(string text, string brushKey = "SubtextBrush")
+    private void SetAgentTabComplete(Agent agent, bool success)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.Invoke(() => SetStatus(text, brushKey));
+            Dispatcher.Invoke(() => SetAgentTabComplete(agent, success));
             return;
         }
 
-        StatusText.Text = text;
-        if (TryFindResource(brushKey) is System.Windows.Media.Brush brush)
-            StatusText.Foreground = brush;
+        if (_agentTabs.TryGetValue(agent.Hostname, out var tab))
+            tab.Header = success ? $"{agent.Hostname} ✔" : $"{agent.Hostname} ✘";
     }
 
-    private void SetBusy(bool busy)
-    {
-        BtnExecute.IsEnabled = !busy;
-        BtnValidate.IsEnabled = !busy;
-        BtnCancel.IsEnabled = busy;
-        ClusterSelector.IsEnabled = !busy;
-        DeployProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        if (!busy) DeployProgressBar.Value = 0;
-    }
+    // ── Progress bar ────────────────────────────────────────────────
 
     private void SetProgress(int current, int total)
     {
@@ -152,13 +202,29 @@ public partial class DeployView : UserControl
         DeployProgressBar.Value = current;
     }
 
+    private void SetBusy(bool busy)
+    {
+        BtnExecute.IsEnabled = !busy;
+        BtnValidate.IsEnabled = !busy;
+        BtnCancel.IsEnabled = busy;
+        ClusterSelector.IsEnabled = !busy;
+        DeployProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (!busy) DeployProgressBar.Value = 0;
+    }
+
+    // ── Button handlers ─────────────────────────────────────────────
+
     private async void BtnValidate_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedCluster is null) { Log("No cluster selected."); return; }
+        if (_selectedCluster is null) return;
 
+        var enabledAgents = _selectedCluster.Agents.Where(a => a.Enabled).ToList();
+        if (enabledAgents.Count == 0) return;
+
+        PrepareAgentTabs(enabledAgents);
         SetBusy(true);
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_appConfig, Log);
+        var service = new DeployService(_appConfig, GetAgentLogger);
 
         try
         {
@@ -166,11 +232,11 @@ public partial class DeployView : UserControl
         }
         catch (OperationCanceledException)
         {
-            Log("Validation cancelled.");
+            GetAgentLogger(enabledAgents[0])("Validation cancelled.");
         }
         catch (Exception ex)
         {
-            Log($"Validation error: {ex.Message}");
+            GetAgentLogger(enabledAgents[0])($"Validation error: {ex.Message}");
         }
         finally
         {
@@ -180,27 +246,29 @@ public partial class DeployView : UserControl
 
     private async void BtnExecute_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedCluster is null) { Log("No cluster selected."); return; }
+        if (_selectedCluster is null) return;
 
+        var enabledAgents = _selectedCluster.Agents.Where(a => a.Enabled).ToList();
+        if (enabledAgents.Count == 0) return;
+
+        PrepareAgentTabs(enabledAgents);
         SetBusy(true);
-        SetStatus("Starting...");
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_appConfig, Log, SetStatus, SetProgress);
+
+        var service = new DeployService(_appConfig, GetAgentLogger, UpdateAgentTabHeader, SetProgress, SetAgentTabComplete);
 
         try
         {
-            await Task.Run(() => service.ExecuteAsync(_appConfig.Actions, _selectedCluster.Agents, _cts.Token));
-            SetStatus("✔ Completed successfully", "GreenBrush");
+            await service.ExecuteAsync(_appConfig.Actions, _selectedCluster.Agents, _cts.Token);
         }
         catch (OperationCanceledException)
         {
-            Log("Execution cancelled.");
-            SetStatus("Cancelled", "OrangeBrush");
+            // individual agent tabs already marked ✘ via onAgentComplete callback
         }
         catch (Exception ex)
         {
-            Log($"Execution error: {ex.Message}");
-            SetStatus($"✘ Failed: {ex.Message}", "RedBrush");
+            foreach (var agent in enabledAgents)
+                GetAgentLogger(agent)($"Execution error: {ex.Message}");
         }
         finally
         {
@@ -211,14 +279,16 @@ public partial class DeployView : UserControl
     private void BtnCancel_Click(object sender, RoutedEventArgs e)
     {
         _cts?.Cancel();
-        Log("Cancellation requested...");
     }
 
     private void BtnClearLog_Click(object sender, RoutedEventArgs e)
     {
-        OutputLog.Clear();
-        SetStatus("");
+        foreach (var box in _agentLogBoxes.Values)
+            box.Clear();
+        DeployProgressBar.Value = 0;
     }
+
+    // ── Persistence helpers ──────────────────────────────────────────
 
     private static string? ReadLastCluster()
     {
@@ -245,9 +315,7 @@ public partial class DeployView : UserControl
 
     private void SaveLastAgents()
     {
-        if (_selectedCluster is null)
-            return;
-
+        if (_selectedCluster is null) return;
         try
         {
             var path = LastAgentsPath + "." + _selectedCluster.Name;
