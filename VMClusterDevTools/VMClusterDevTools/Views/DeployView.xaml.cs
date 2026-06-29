@@ -136,6 +136,20 @@ public partial class DeployView : UserControl
         BtnValidate.IsEnabled = !busy;
         BtnCancel.IsEnabled = busy;
         ClusterSelector.IsEnabled = !busy;
+        DeployProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (!busy) DeployProgressBar.Value = 0;
+    }
+
+    private void SetProgress(int current, int total)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => SetProgress(current, total));
+            return;
+        }
+
+        DeployProgressBar.Maximum = total > 0 ? total : 1;
+        DeployProgressBar.Value = current;
     }
 
     private async void BtnValidate_Click(object sender, RoutedEventArgs e)
@@ -171,7 +185,7 @@ public partial class DeployView : UserControl
         SetBusy(true);
         SetStatus("Starting...");
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_appConfig, Log, SetStatus);
+        var service = new DeployService(_appConfig, Log, SetStatus, SetProgress);
 
         try
         {

@@ -10,11 +10,14 @@ public class DeployService
     private readonly Action<string> _log;
     private readonly Action<string, string>? _setStatus;
 
-    public DeployService(AppConfig appConfig, Action<string> log, Action<string, string>? setStatus = null)
+    private readonly Action<int, int>? _setProgress;
+
+    public DeployService(AppConfig appConfig, Action<string> log, Action<string, string>? setStatus = null, Action<int, int>? setProgress = null)
     {
         _appConfig = appConfig;
         _log = log;
         _setStatus = setStatus;
+        _setProgress = setProgress;
     }
 
     // --- Validate ---
@@ -92,6 +95,10 @@ public class DeployService
         var enabledActions = actions.Where(a => a.Enabled).ToList();
         var totalActions = enabledActions.Count;
 
+        int totalWork = enabledActions.Sum(a => a.Steps.Count) * totalAgents;
+        int completedWork = 0;
+        _setProgress?.Invoke(0, totalWork);
+
         for (int acti = 0; acti < totalActions; acti++)
         {
             var action = enabledActions[acti];
@@ -129,6 +136,8 @@ public class DeployService
                             _log($"│  │    ✘ Unknown step type: {step.GetType().Name}");
                             break;
                     }
+
+                    _setProgress?.Invoke(++completedWork, totalWork);
                 }
             }
 
