@@ -200,32 +200,42 @@ public partial class AttachView : UserControl
         }
     }
 
-    private void AttachProcessButton_Click(object sender, RoutedEventArgs e)
+    private async void AttachProcessButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: AttachProcessConfig process })
+        if (sender is not Button { Tag: AttachProcessConfig process } button)
+            return;
+
+        Agent? agent = null;
+        foreach (var item in AttachAgentSelector.Items)
         {
-            Agent? agent = null;
-            foreach (var item in AttachAgentSelector.Items)
+            if (item is ToggleButton { IsChecked: true, Tag: Agent a })
             {
-                if (item is ToggleButton { IsChecked: true, Tag: Agent a })
-                {
-                    agent = a;
-                    break;
-                }
+                agent = a;
+                break;
             }
+        }
 
-            if (agent is null)
-                return;
+        if (agent is null)
+            return;
 
-            AttachToProcess(agent, process);
+        button.IsEnabled = false;
+        try
+        {
+            await AttachToProcessAsync(agent, process);
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 
-    private void AttachToProcess(Agent agent, AttachProcessConfig process)
+    private async Task AttachToProcessAsync(Agent agent, AttachProcessConfig process)
     {
         try
         {
-            VisualStudioHelper.AttachToRemoteProcess(agent.Hostname, process, msg => LogAttach(msg));
+            // Runs COM/remote-debugger calls off the UI thread — attaching can block for a
+            // long time (querying the remote transport, waiting on the debug engine, etc.).
+            await Task.Run(() => VisualStudioHelper.AttachToRemoteProcess(agent.Hostname, process, msg => LogAttach(msg)));
         }
         catch (Exception ex)
         {
