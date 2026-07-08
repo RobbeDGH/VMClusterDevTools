@@ -46,6 +46,27 @@ public class Agent
     public override string ToString() => Hostname;
 }
 
+// ── Health check models ──
+
+public enum HealthCheckKind
+{
+    /// <summary>Checked via a remote "tasklist" query for a running image name (e.g. "SLDataMiner.exe").</summary>
+    Process,
+    /// <summary>Checked via a remote "sc query" for a Windows service name (e.g. "DataMiner Orchestrator").</summary>
+    Service,
+}
+
+/// <summary>
+/// Describes a single process/service the Health tab should check on every agent.
+/// </summary>
+public class HealthCheckTarget
+{
+    public string DisplayName { get; init; } = "";
+    public HealthCheckKind Kind { get; init; }
+    /// <summary>Image name (with .exe) for <see cref="HealthCheckKind.Process"/> or service name for <see cref="HealthCheckKind.Service"/>.</summary>
+    public string Target { get; init; } = "";
+}
+
 // ── Visual Studio Attach models ──
 
 public enum CodeType

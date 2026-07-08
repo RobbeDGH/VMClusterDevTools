@@ -1,0 +1,40 @@
+<UserControl x:Class="VMClusterDevTools.Views.HealthView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Padding="12" Background="{DynamicResource WindowBg}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Cluster selector + refresh -->
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,40,0">
+                    <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                               Foreground="{DynamicResource SubtextBrush}"/>
+                    <ComboBox x:Name="HealthClusterSelector" DisplayMemberPath="Name"
+                              SelectionChanged="HealthClusterSelector_SelectionChanged" MinWidth="160"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                    <Button x:Name="BtnRefreshHealth" Content="Refresh" Width="90" Click="BtnRefreshHealth_Click"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Agent health cards: scales to any number of agents, wraps to new rows -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="HealthCardsPanel">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>
