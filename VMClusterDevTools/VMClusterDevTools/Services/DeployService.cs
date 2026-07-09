@@ -12,19 +12,22 @@ public class DeployService
     private readonly Action<Agent, int, int>? _setAgentHeader;
     private readonly Action<int, int>? _setProgress;
     private readonly Action<Agent, bool>? _onAgentComplete;
+    private readonly string _buildConfiguration;
 
     public DeployService(
         AppConfig appConfig,
         Func<Agent, Action<string>> logFactory,
         Action<Agent, int, int>? setAgentHeader = null,
         Action<int, int>? setProgress = null,
-        Action<Agent, bool>? onAgentComplete = null)
+        Action<Agent, bool>? onAgentComplete = null,
+        string buildConfiguration = "Debug")
     {
         _appConfig = appConfig;
         _logFactory = logFactory;
         _setAgentHeader = setAgentHeader;
         _setProgress = setProgress;
         _onAgentComplete = onAgentComplete;
+        _buildConfiguration = string.IsNullOrWhiteSpace(buildConfiguration) ? "Debug" : buildConfiguration;
     }
 
     // --- Validate ---
@@ -56,8 +59,8 @@ public class DeployService
             var destPaths = _appConfig.Actions.SelectMany(a => a.Steps)
                 .Select<ActionStep, string?>(s => s switch
                 {
-                    DirectoryCopyStep dcs => dcs.ResolvedDestination(agent),
-                    FileListCopyStep flcs => flcs.ResolvedDestination(agent),
+                    DirectoryCopyStep dcs => dcs.ResolvedDestination(agent, _buildConfiguration),
+                    FileListCopyStep flcs => flcs.ResolvedDestination(agent, _buildConfiguration),
                     _ => null,
                 })
                 .Where(d => d is not null)
@@ -178,8 +181,8 @@ public class DeployService
 
     private async Task ExecuteDirectoryCopyAsync(DirectoryCopyStep step, Agent agent, Action<string> log, CancellationToken ct)
     {
-        var source = step.ResolvedSource(agent);
-        var dest = step.ResolvedDestination(agent);
+        var source = step.ResolvedSource(agent, _buildConfiguration);
+        var dest = step.ResolvedDestination(agent, _buildConfiguration);
 
         if (Directory.Exists(source))
         {
@@ -199,14 +202,14 @@ public class DeployService
 
     private async Task ExecuteFileListCopyAsync(FileListCopyStep step, Agent agent, Action<string> log, CancellationToken ct)
     {
-        var dest = step.ResolvedDestination(agent);
+        var dest = step.ResolvedDestination(agent, _buildConfiguration);
 
         var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["agent"] = agent.Hostname,
         };
 
-        var files = step.ResolvedFiles(variables).ToList();
+        var files = step.ResolvedFiles(variables, _buildConfiguration).ToList();
 
         var missing = files.Where(f => !File.Exists(f)).ToList();
         if (missing.Count > 0)
@@ -277,7 +280,7 @@ public class DeployService
 
     private async Task ExecuteCommandAsync(RemoteTerminalCommandStep step, Agent agent, Action<string> log, CancellationToken ct)
     {
-        var command = step.ResolvedCommand(agent);
+        var command = step.ResolvedCommand(agent, _buildConfiguration);
         var exe = _appConfig.PsExecPath;
         var args = $"\\\\{agent.Hostname} {command}";
         log($"│  │    Executing remote command: {command}");

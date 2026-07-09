@@ -72,6 +72,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Cluster -->
@@ -83,7 +84,7 @@
                 </StackPanel>
 
                 <!-- Agents -->
-                <StackPanel Grid.Column="1">
+                <StackPanel Grid.Column="1" Margin="0,0,40,0">
                     <TextBlock Text="Agents" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
                                Foreground="{DynamicResource SubtextBrush}"/>
                     <DockPanel>
@@ -108,7 +109,22 @@
                         </ItemsControl>
                     </DockPanel>
                 </StackPanel>
+
+                <!-- Configuration -->
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Configuration" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
+                               Foreground="{DynamicResource SubtextBrush}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="ConfigDebugToggle" Content="Debug" GroupName="BuildConfiguration"
+                                     Style="{DynamicResource ToggleChipStyle}" Margin="0,0,4,0"
+                                     Checked="BuildConfigurationToggle_Changed"/>
+                        <RadioButton x:Name="ConfigReleaseToggle" Content="Release" GroupName="BuildConfiguration"
+                                     Style="{DynamicResource ToggleChipStyle}"
+                                     Checked="BuildConfigurationToggle_Changed"/>
+                    </StackPanel>
+                </StackPanel>
             </Grid>
+
 
             <!-- Actions -->
             <StackPanel Grid.Row="1" Margin="0,0,0,8">

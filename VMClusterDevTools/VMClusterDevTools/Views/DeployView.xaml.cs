@@ -12,6 +12,7 @@ public partial class DeployView : UserControl
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
     private CancellationTokenSource? _cts;
+    private string _buildConfiguration = "Debug";
 
     // Maps agent hostname → its tab TextBox
     private readonly Dictionary<string, TextBox> _agentLogBoxes = new();
@@ -21,6 +22,7 @@ public partial class DeployView : UserControl
     public static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
     public static string LastActionsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-actions");
     public static string LastAgentsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-agents");
+    public static string LastBuildConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-build-config");
 
     public event Action<Cluster?>? ClusterChanged;
 
@@ -42,6 +44,10 @@ public partial class DeployView : UserControl
         }
 
         ActionList.ItemsSource = _appConfig.Actions;
+
+        _buildConfiguration = ReadLastBuildConfiguration();
+        ConfigReleaseToggle.IsChecked = _buildConfiguration == "Release";
+        ConfigDebugToggle.IsChecked = _buildConfiguration != "Release";
 
         var lastCluster = ReadLastCluster();
         var toSelect = _appConfig.Clusters.FirstOrDefault(c => c.Name == lastCluster)
@@ -224,7 +230,7 @@ public partial class DeployView : UserControl
         PrepareAgentTabs(enabledAgents);
         SetBusy(true);
         _cts = new CancellationTokenSource();
-        var service = new DeployService(_appConfig, GetAgentLogger);
+        var service = new DeployService(_appConfig, GetAgentLogger, buildConfiguration: _buildConfiguration);
 
         try
         {
@@ -255,7 +261,7 @@ public partial class DeployView : UserControl
         SetBusy(true);
         _cts = new CancellationTokenSource();
 
-        var service = new DeployService(_appConfig, GetAgentLogger, UpdateAgentTabHeader, SetProgress, SetAgentTabComplete);
+        var service = new DeployService(_appConfig, GetAgentLogger, UpdateAgentTabHeader, SetProgress, SetAgentTabComplete, _buildConfiguration);
 
         try
         {
@@ -286,6 +292,14 @@ public partial class DeployView : UserControl
         foreach (var box in _agentLogBoxes.Values)
             box.Clear();
         DeployProgressBar.Value = 0;
+    }
+
+    private void BuildConfigurationToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { IsChecked: true } radio) return;
+
+        _buildConfiguration = ReferenceEquals(radio, ConfigReleaseToggle) ? "Release" : "Debug";
+        SaveLastBuildConfiguration(_buildConfiguration);
     }
 
     // ── Persistence helpers ──────────────────────────────────────────
@@ -342,6 +356,22 @@ public partial class DeployView : UserControl
             var enabled = _appConfig.Actions.Where(a => a.Enabled).Select(a => a.Name);
             File.WriteAllLines(LastActionsPath, enabled);
         }
+        catch { }
+    }
+
+    private static string ReadLastBuildConfiguration()
+    {
+        try
+        {
+            var value = File.Exists(LastBuildConfigPath) ? File.ReadAllText(LastBuildConfigPath).Trim() : "Debug";
+            return string.Equals(value, "Release", StringComparison.OrdinalIgnoreCase) ? "Release" : "Debug";
+        }
+        catch { return "Debug"; }
+    }
+
+    private static void SaveLastBuildConfiguration(string buildConfiguration)
+    {
+        try { File.WriteAllText(LastBuildConfigPath, buildConfiguration); }
         catch { }
     }
 }

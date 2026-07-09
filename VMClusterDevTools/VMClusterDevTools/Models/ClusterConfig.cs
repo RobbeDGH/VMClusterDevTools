@@ -114,8 +114,12 @@ public abstract class ActionStep
     public string Name { get; set; } = "";
     public string Type => GetType().Name;
 
-    protected static string Resolve(string template, Agent agent)
-        => template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
+    protected static string Resolve(string template, Agent agent, string buildConfiguration)
+        => ApplyBuildConfiguration(template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase), buildConfiguration);
+
+    /// <summary>Replaces the "{configuration}" placeholder with the selected build configuration (e.g. "Debug" or "Release").</summary>
+    protected static string ApplyBuildConfiguration(string value, string buildConfiguration)
+        => string.IsNullOrEmpty(value) ? value : value.Replace("{configuration}", buildConfiguration, StringComparison.OrdinalIgnoreCase);
 }
 
 public class DirectoryCopyStep : ActionStep
@@ -127,8 +131,8 @@ public class DirectoryCopyStep : ActionStep
     /// <summary>When true, files that already exist at the destination are skipped.</summary>
     public bool SkipExisting { get; set; } = false;
 
-    public string ResolvedSource(Agent agent) => Resolve(Source, agent);
-    public string ResolvedDestination(Agent agent) => Resolve(Destination, agent);
+    public string ResolvedSource(Agent agent, string buildConfiguration) => Resolve(Source, agent, buildConfiguration);
+    public string ResolvedDestination(Agent agent, string buildConfiguration) => Resolve(Destination, agent, buildConfiguration);
 }
 
 /// <summary>
@@ -140,7 +144,7 @@ public class RemoteTerminalCommandStep : ActionStep
     public string Command { get; set; } = "";
 
     /// <summary>Resolves the real command, expanding the {agent} placeholder.</summary>
-    public string ResolvedCommand(Agent agent) => Resolve(Command, agent);
+    public string ResolvedCommand(Agent agent, string buildConfiguration) => Resolve(Command, agent, buildConfiguration);
 }
 
 /// <summary>
@@ -163,19 +167,23 @@ public class FileListCopyStep : ActionStep
     public int RetryDelayMs { get; set; } = 2000;
     public bool SkipExisting { get; set; } = false;
 
-    public string ResolvedDestination(Agent agent) => Resolve(Destination, agent);
+    public string ResolvedDestination(Agent agent, string buildConfiguration) => Resolve(Destination, agent, buildConfiguration);
 
-    public IEnumerable<string> ResolvedFiles(Dictionary<string, string> variables)
+    public IEnumerable<string> ResolvedFiles(Dictionary<string, string> variables, string buildConfiguration)
     {
+        var basePath = ApplyBuildConfiguration(BasePath, buildConfiguration);
+
         foreach (var file in Files)
         {
             var path = file;
             foreach (var kv in variables)
                 path = path.Replace($"{{{kv.Key}}}", kv.Value, StringComparison.OrdinalIgnoreCase);
 
-            yield return Path.IsPathRooted(path) || string.IsNullOrEmpty(BasePath)
+            path = ApplyBuildConfiguration(path, buildConfiguration);
+
+            yield return Path.IsPathRooted(path) || string.IsNullOrEmpty(basePath)
                 ? path
-                : Path.Combine(BasePath, path);
+                : Path.Combine(basePath, path);
         }
     }
 }
