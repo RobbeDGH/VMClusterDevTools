@@ -209,7 +209,7 @@ public class DeployService
             ["agent"] = agent.Hostname,
         };
 
-        var files = step.ResolvedFiles(variables, _buildConfiguration).ToList();
+        var files = step.ResolvedFiles(variables, _buildConfiguration, _appConfig.BuildConfigurationReleaseFileNames).ToList();
 
         var missing = files.Where(f => !File.Exists(f)).ToList();
         if (missing.Count > 0)

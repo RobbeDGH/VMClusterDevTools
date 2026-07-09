@@ -10,6 +10,13 @@ public class AppConfig
     public List<Cluster> Clusters { get; set; } = [];
     public List<DeployAction> Actions { get; set; } = [];
 
+    /// <summary>
+    /// Maps a Debug-named native dependency (e.g. "libcurl-d.dll") to its Release-named
+    /// equivalent (e.g. "libcurl.dll"), for third-party binaries whose filename differs
+    /// per build configuration beyond just the containing folder.
+    /// </summary>
+    public Dictionary<string, string> BuildConfigurationReleaseFileNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly JsonSerializerOptions s_jsonOptions = new()
     {
         WriteIndented = true,
@@ -169,9 +176,10 @@ public class FileListCopyStep : ActionStep
 
     public string ResolvedDestination(Agent agent, string buildConfiguration) => Resolve(Destination, agent, buildConfiguration);
 
-    public IEnumerable<string> ResolvedFiles(Dictionary<string, string> variables, string buildConfiguration)
+    public IEnumerable<string> ResolvedFiles(Dictionary<string, string> variables, string buildConfiguration, Dictionary<string, string>? releaseFileNameAliases = null)
     {
         var basePath = ApplyBuildConfiguration(BasePath, buildConfiguration);
+        var isRelease = string.Equals(buildConfiguration, "Release", StringComparison.OrdinalIgnoreCase);
 
         foreach (var file in Files)
         {
@@ -181,9 +189,21 @@ public class FileListCopyStep : ActionStep
 
             path = ApplyBuildConfiguration(path, buildConfiguration);
 
-            yield return Path.IsPathRooted(path) || string.IsNullOrEmpty(basePath)
+            var fullPath = Path.IsPathRooted(path) || string.IsNullOrEmpty(basePath)
                 ? path
                 : Path.Combine(basePath, path);
+
+            if (isRelease && releaseFileNameAliases is { Count: > 0 })
+            {
+                var fileName = Path.GetFileName(fullPath);
+                if (releaseFileNameAliases.TryGetValue(fileName, out var releaseFileName))
+                {
+                    var directory = Path.GetDirectoryName(fullPath);
+                    fullPath = string.IsNullOrEmpty(directory) ? releaseFileName : Path.Combine(directory, releaseFileName);
+                }
+            }
+
+            yield return fullPath;
         }
     }
 }
