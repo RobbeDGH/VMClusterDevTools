@@ -67,16 +67,10 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Cluster + Agents side by side -->
-            <Grid Grid.Row="0" Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
+            <!-- Cluster + Agents + Configuration side by side -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
                 <!-- Cluster -->
-                <StackPanel Grid.Column="0" Margin="0,0,40,0">
+                <StackPanel Margin="0,0,40,0">
                     <TextBlock Text="Cluster" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
                                Foreground="{DynamicResource SubtextBrush}"/>
                     <ComboBox x:Name="ClusterSelector" DisplayMemberPath="Name"
@@ -84,7 +78,7 @@
                 </StackPanel>
 
                 <!-- Agents -->
-                <StackPanel Grid.Column="1" Margin="0,0,40,0">
+                <StackPanel Margin="0,0,40,0">
                     <TextBlock Text="Agents" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
                                Foreground="{DynamicResource SubtextBrush}"/>
                     <DockPanel>
@@ -111,7 +105,7 @@
                 </StackPanel>
 
                 <!-- Configuration -->
-                <StackPanel Grid.Column="2">
+                <StackPanel>
                     <TextBlock Text="Configuration" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
                                Foreground="{DynamicResource SubtextBrush}"/>
                     <StackPanel Orientation="Horizontal">
@@ -123,7 +117,7 @@
                                      Checked="BuildConfigurationToggle_Changed"/>
                     </StackPanel>
                 </StackPanel>
-            </Grid>
+            </StackPanel>
 
 
             <!-- Actions -->
