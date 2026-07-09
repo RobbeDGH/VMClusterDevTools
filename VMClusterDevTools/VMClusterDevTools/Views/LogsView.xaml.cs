@@ -8,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using VMClusterDevTools.Models;
 
 namespace VMClusterDevTools.Views;
@@ -51,10 +52,12 @@ public partial class LogsView : UserControl
     private List<string>? _plainLogLines;
     private readonly HashSet<string> _activeFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<int> _visibleColumns = [];
+    private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
 
     public LogsView()
     {
         InitializeComponent();
+        _searchDebounceTimer.Tick += SearchDebounceTimer_Tick;
     }
 
     public void Activate(AppConfig config, Cluster? selectedCluster)
@@ -560,6 +563,16 @@ public partial class LogsView : UserControl
 
     private void LogSearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        // Debounce: restart the timer on every keystroke so the actual search only runs
+        // once typing pauses, avoiding a re-search on every single character for large logs.
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
+    }
+
+    private void SearchDebounceTimer_Tick(object? sender, EventArgs e)
+    {
+        _searchDebounceTimer.Stop();
+
         if (_parsedSLEntries is not null)
             RenderSLLogEntries();
         else if (_plainLogLines is not null)
@@ -589,6 +602,7 @@ public partial class LogsView : UserControl
 
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
+        _searchDebounceTimer.Stop();
         LogPreviewBorder.Visibility = Visibility.Collapsed;
         LogPreviewText.Document.Blocks.Clear();
         LogFilterBar.Visibility = Visibility.Collapsed;
