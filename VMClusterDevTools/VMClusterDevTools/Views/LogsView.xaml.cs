@@ -53,6 +53,7 @@ public partial class LogsView : UserControl
     private readonly HashSet<string> _activeFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<int> _visibleColumns = [];
     private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private string _currentLogFileName = "";
 
     public LogsView()
     {
@@ -312,6 +313,7 @@ public partial class LogsView : UserControl
                 : allLines;
 
             LogPreviewTitle.Text = Path.GetFileName(path);
+            _currentLogFileName = Path.GetFileName(path);
             LogPreviewBorder.Visibility = Visibility.Visible;
             LogSearchBox.Visibility = Visibility.Visible;
             LogSearchBox.Text = "";
@@ -410,9 +412,12 @@ public partial class LogsView : UserControl
 
         var search = LogSearchBox.Text;
 
-        foreach (var entry in _parsedSLEntries
-                     .Where(e => _activeFilters.Contains(e.Level))
-                     .Where(e => MatchesSearch(e, search)))
+        var visible = _parsedSLEntries
+            .Where(e => _activeFilters.Contains(e.Level))
+            .Where(e => MatchesSearch(e, search))
+            .ToList();
+
+        foreach (var entry in visible)
         {
             var text = BuildDisplayLine(entry);
             var brush = GetLogLevelBrush(entry.Level);
@@ -422,7 +427,16 @@ public partial class LogsView : UserControl
             });
         }
 
+        UpdateLogPreviewTitle(_parsedSLEntries.Count, string.IsNullOrEmpty(search) ? null : visible.Count);
         LogPreviewText.ScrollToEnd();
+    }
+
+    /// <summary>Updates the preview title with the total line count, and — while searching — the number of matching lines.</summary>
+    private void UpdateLogPreviewTitle(int totalCount, int? matchingCount)
+    {
+        LogPreviewTitle.Text = matchingCount is { } matched
+            ? $"{_currentLogFileName} ({totalCount:N0} lines, {matched:N0} matching)"
+            : $"{_currentLogFileName} ({totalCount:N0} lines)";
     }
 
     private static bool MatchesSearch(SLLogEntry entry, string search)
@@ -591,12 +605,14 @@ public partial class LogsView : UserControl
         var search = LogSearchBox.Text;
         var lines = string.IsNullOrEmpty(search)
             ? _plainLogLines
-            : _plainLogLines.Where(l => l.Contains(search, StringComparison.OrdinalIgnoreCase));
+            : _plainLogLines.Where(l => l.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
 
         doc.Blocks.Add(new Paragraph(new Run(string.Join(Environment.NewLine, lines)))
         {
             Margin = new Thickness(0),
         });
+
+        UpdateLogPreviewTitle(_plainLogLines.Count, string.IsNullOrEmpty(search) ? null : lines.Count);
         LogPreviewText.ScrollToEnd();
     }
 
