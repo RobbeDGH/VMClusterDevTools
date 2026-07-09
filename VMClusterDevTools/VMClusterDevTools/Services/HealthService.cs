@@ -28,6 +28,11 @@ public class HealthService
         @"^(?<process>.+?)#(?<pid>\d+)_(?<y>\d{4})_(?<mo>\d{2})_(?<d>\d{2}) (?<h>\d{2})_(?<mi>\d{2})_(?<s>\d{2})(\.high)?\.zip$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    /// <summary>Matches Windows Error Reporting dump files, e.g. "SLDataMiner.exe.20592.dmp".</summary>
+    private static readonly Regex WerDumpRegex = new(
+        @"^(?<process>.+?)\.exe\.(?<pid>\d+)\.dmp$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     public async Task<ProcessHealthStatus> CheckTargetAsync(string hostname, HealthCheckTarget target, CancellationToken ct)
     {
         try
@@ -116,6 +121,36 @@ public class HealthService
                 var process = match.Groups["process"].Value;
                 var key = $"{process}|{match.Groups["pid"].Value}|{timestamp:O}";
                 results[key] = new CrashDumpInfo(process, timestamp);
+            }
+
+            // Windows Error Reporting dumps are split per-process into subfolders, e.g.
+            // "CrashDump\wer\SLDataMiner\SLDataMiner.exe.20592.dmp". They carry no timestamp
+            // in the filename, so the file's last-write time is used instead.
+            var werPath = Path.Combine(path, "wer");
+            if (Directory.Exists(werPath))
+            {
+                foreach (var processDir in Directory.EnumerateDirectories(werPath))
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    foreach (var file in Directory.EnumerateFiles(processDir, "*.dmp"))
+                    {
+                        ct.ThrowIfCancellationRequested();
+
+                        var name = Path.GetFileName(file);
+                        var match = WerDumpRegex.Match(name);
+                        if (!match.Success)
+                            continue;
+
+                        var timestamp = File.GetLastWriteTime(file);
+                        if (timestamp < cutoff)
+                            continue;
+
+                        var process = match.Groups["process"].Value;
+                        var key = $"{process}|{match.Groups["pid"].Value}|{timestamp:O}";
+                        results[key] = new CrashDumpInfo(process, timestamp);
+                    }
+                }
             }
 
             return results.Values.OrderByDescending(c => c.Timestamp).ToList();
