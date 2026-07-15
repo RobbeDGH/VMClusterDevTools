@@ -337,11 +337,35 @@ public partial class LogsView : UserControl
                 LogFilterBar.Visibility = Visibility.Collapsed;
                 RenderPlainLog();
             }
+
+            ScrollPreviewToEndAfterRender();
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Failed to preview log file: {ex.Message}");
         }
+    }
+
+    private void ScrollPreviewToEndAfterRender()
+    {
+        void ScrollToEnd()
+        {
+            LogPreviewText.UpdateLayout();
+            LogPreviewText.ScrollToEnd();
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(ScrollToEnd));
+
+        var timer = new DispatcherTimer(DispatcherPriority.ContextIdle)
+        {
+            Interval = TimeSpan.FromMilliseconds(150),
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            ScrollToEnd();
+        };
+        timer.Start();
     }
 
     private static List<SLLogEntry> ParseSLLogEntries(IEnumerable<string> lines)
