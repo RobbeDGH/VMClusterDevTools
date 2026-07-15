@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -206,7 +207,7 @@ public partial class HealthView : UserControl
         }
 
         stack.Children.Add(Separator());
-        stack.Children.Add(SectionHeader("Crash Dumps (last hour)"));
+        stack.Children.Add(CrashDumpSectionHeader(agent.Hostname));
 
         var crashDumpIndicator = new StatusIndicator(this, size: 12);
         var crashDumpRow = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
@@ -271,6 +272,43 @@ public partial class HealthView : UserControl
         };
         tb.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
         return tb;
+    }
+
+    private DockPanel CrashDumpSectionHeader(string hostname)
+    {
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var label = SectionHeader("Crash Dumps (last hour)");
+
+        var button = new Button
+        {
+            Content = "\uE8B7",
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            FontSize = 13,
+            Width = 24,
+            Height = 22,
+            Padding = new Thickness(0),
+            Margin = new Thickness(4, -4, 0, 0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            ToolTip = "Open crash dump folder",
+            Tag = hostname,
+        };
+        button.SetResourceReference(Control.ForegroundProperty, "SubtextBrush");
+        button.Click += CrashDumpFolder_Click;
+
+        DockPanel.SetDock(button, Dock.Right);
+        header.Children.Add(button);
+        header.Children.Add(label);
+        return header;
+    }
+
+    private void CrashDumpFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string hostname })
+            return;
+
+        var path = $@"\\{hostname}\C$\Skyline DataMiner\Logging\CrashDump";
+        Process.Start(new ProcessStartInfo("explorer.exe", path));
     }
 
     private sealed class AgentHealthCard
