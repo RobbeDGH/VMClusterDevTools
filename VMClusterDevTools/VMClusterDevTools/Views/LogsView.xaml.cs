@@ -20,21 +20,22 @@ public partial class LogsView : UserControl
         ("Folders", "Logging", @"\\{agent}\Skyline DataMiner\Logging\", false),
         ("Folders", "DxMs (Data)", @"\\{agent}\DxMs (Data)\", false),
 
-        ("Native", "SLErrors.txt", @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt", true),
-        ("Native", "SLWatchdog2.txt", @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt", false),
-        ("Native", "SLDataMiner.txt", @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt", true),
-        ("Native", "SLDMS.txt", @"\\{agent}\Skyline DataMiner\Logging\SLDMS.txt", true),
-        ("Native", "SLElement.txt", @"\\{agent}\Skyline DataMiner\Logging\SLElement.txt", true),
-        ("Native", "SLSwarming.txt", @"\\{agent}\Skyline DataMiner\Logging\SLSwarming.txt", true),
+        ("Native", "SLErrors", @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt", true),
+        ("Native", "SLWatchdog2", @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt", false),
+        ("Native", "SLDataMiner", @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt", true),
+        ("Native", "SLDMS", @"\\{agent}\Skyline DataMiner\Logging\SLDMS.txt", true),
+        ("Native", "SLElement", @"\\{agent}\Skyline DataMiner\Logging\SLElement.txt", true),
+        ("Native", "SLSwarming", @"\\{agent}\Skyline DataMiner\Logging\SLSwarming.txt", true),
 
-        ("Managed", "SLNet.txt", @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt", false),
-        ("Managed", "SLDBConnection.txt", @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt", false),
-        ("Managed", "SLCloudStorage.txt", @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt", false),
+        ("Managed", "SLNet", @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt", false),
+        ("Managed", "SLDBConnection", @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt", false),
+        ("Managed", "SLCloudStorage", @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt", false),
 
-        ("DxMs", "SLOrchestrator.txt", @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt", false),
-        ("DxMs", "StorageModule.txt", @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt", false),
-        ("DxMs", "NodeRecovery.txt", @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt", false),
-        ("DxMs", "SLAPIGateway.txt", @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt", false),
+        ("DxMs", "Orchestrator", @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt", false),
+        ("DxMs", "StorageModule", @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt", false),
+        ("DxMs", "NodeRecovery", @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt", false),
+        ("DxMs", "APIGateway", @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt", false),
+        ("DxMs", "CloudGateway", @"\\{agent}\DxMs (Data)\DataMiner CloudGateway\Logs\SLCcaGateway.txt", false),
     ];
 
     private const int LogPreviewLineCount = 10_000;
