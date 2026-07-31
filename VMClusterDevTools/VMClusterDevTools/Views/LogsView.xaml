@@ -59,6 +59,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="LogPreviewTitle" Grid.Column="0"
                                    Foreground="{DynamicResource TextBrush}"
@@ -88,7 +89,12 @@
                                 Padding="6,2" FontSize="12" Margin="0,0,4,0"
                                 Visibility="Collapsed" Click="BtnToggleFilters_Click"
                                 ToolTip="Toggle filters"/>
-                        <Button Grid.Column="4" Content="✕"
+                        <Button x:Name="BtnOpenExternally" Grid.Column="4"
+                                Content="&#xE8A7;" FontFamily="Segoe MDL2 Assets"
+                                Padding="6,2" FontSize="12" Margin="0,0,4,0"
+                                Click="BtnOpenExternally_Click"
+                                ToolTip="Open in default program"/>
+                        <Button Grid.Column="5" Content="✕"
                                 Padding="6,2" FontSize="10" Click="LogPreviewClose_Click"/>
                     </Grid>
                     <!-- Filter bar — only shown for SL-format log files -->

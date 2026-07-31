@@ -55,6 +55,7 @@ public partial class LogsView : UserControl
     private readonly HashSet<int> _visibleColumns = [];
     private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private string _currentLogFileName = "";
+    private string _currentLogFilePath = "";
 
     public LogsView()
     {
@@ -315,6 +316,8 @@ public partial class LogsView : UserControl
 
             LogPreviewTitle.Text = Path.GetFileName(path);
             _currentLogFileName = Path.GetFileName(path);
+            _currentLogFilePath = path;
+            BtnOpenExternally.ToolTip = $"Open {_currentLogFileName} in the default program";
             LogPreviewBorder.Visibility = Visibility.Visible;
             LogSearchBox.Visibility = Visibility.Visible;
             LogSearchBox.Text = "";
@@ -641,6 +644,21 @@ public partial class LogsView : UserControl
         LogPreviewText.ScrollToEnd();
     }
 
+    private void BtnOpenExternally_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_currentLogFilePath))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(_currentLogFilePath) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Failed to open log file:\n{ex.Message}", "Open file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         _searchDebounceTimer.Stop();
@@ -652,6 +670,7 @@ public partial class LogsView : UserControl
         LogSearchBox.Text = "";
         _parsedSLEntries = null;
         _plainLogLines = null;
+        _currentLogFilePath = "";
         _activeFilters.Clear();
         _visibleColumns.Clear();
     }
