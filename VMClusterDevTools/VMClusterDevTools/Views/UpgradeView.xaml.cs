@@ -660,7 +660,7 @@ public partial class UpgradeView : UserControl
 
     private void SetZoom(double requestedZoom, Point viewportPoint, bool keepAnchor = true)
     {
-        var newZoom = Math.Clamp(requestedZoom, 0.25, 20);
+        var newZoom = Math.Clamp(requestedZoom, 0.25, 100);
         if (Math.Abs(newZoom - _zoom) < 0.001)
             return;
 
