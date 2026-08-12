@@ -277,8 +277,7 @@ public partial class UpgradeView : UserControl
         TimelineLabelsCanvas.Width = LabelWidth;
         TimelineLabelsCanvas.Height = totalHeight;
 
-        AddLabelText("Timeline", 8, 10, 12, FontWeights.SemiBold, "TextBrush");
-        AddText(start.ToString("yyyy-MM-dd HH:mm:ss"), 0, 10, 11, FontWeights.Normal, "SubtextBrush");
+        AddLabelText(start.ToString("yyyy-MM-dd HH:mm:ss"), 12, 10, 11, FontWeights.Normal, "SubtextBrush");
         AddText(end.ToString("HH:mm:ss"), (timelineWidth - 55) * _zoom, 10, 11, FontWeights.Normal, "SubtextBrush");
         AddTimeMarkers(start, end, scale);
 
@@ -296,6 +295,9 @@ public partial class UpgradeView : UserControl
                 var x = (phase.value.Start - start).TotalSeconds * scale;
                 var phaseEnd = phase.value.End ?? phase.value.Start.AddSeconds(1);
                 var width = Math.Max(5, (phaseEnd - phase.value.Start).TotalSeconds * scale);
+                var phaseDurationText = phase.value.End is { } phaseEndTimeForTooltip
+                    ? FormatDuration(phaseEndTimeForTooltip - phase.value.Start)
+                    : "ongoing";
                 var bar = new Rectangle
                 {
                     Width = width,
@@ -303,7 +305,7 @@ public partial class UpgradeView : UserControl
                     RadiusX = 4,
                     RadiusY = 4,
                     Fill = GetPhaseBrush(phase.index),
-                    ToolTip = $"{phase.value.Name}\n{phase.value.Start:yyyy-MM-dd HH:mm:ss.fff} - {(phase.value.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
+                    ToolTip = $"{phase.value.Name}\nDuration: {phaseDurationText}\n{phase.value.Start:yyyy-MM-dd HH:mm:ss.fff} - {(phase.value.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
                 };
                 Canvas.SetLeft(bar, x);
                 Canvas.SetTop(bar, y + 31);
@@ -311,10 +313,7 @@ public partial class UpgradeView : UserControl
                 var renderedWidth = width * _zoom;
                 if (renderedWidth >= 14)
                 {
-                    var durationText = phase.value.End is { } phaseEndTime
-                        ? FormatDuration(phaseEndTime - phase.value.Start)
-                        : "ongoing";
-                    AddPhaseText($"{phase.value.Name} ({durationText})", x * _zoom, y + 31,
+                    AddPhaseText($"{phase.value.Name} ({phaseDurationText})", x * _zoom, y + 31,
                         renderedWidth, GetPhaseBrush(phase.index));
                 }
 
@@ -328,6 +327,9 @@ public partial class UpgradeView : UserControl
                         var stepWidth = Math.Max(3, (stepEnd - step.Start).TotalSeconds * scale);
                         var stepX = (step.Start - start).TotalSeconds * scale;
                         var stepY = y + 60 + stepLanes[stepIndex] * 22;
+                        var stepDurationText = step.End is { } stepEndTimeForTooltip
+                            ? FormatDuration(stepEndTimeForTooltip - step.Start)
+                            : "ongoing";
                         var stepBar = new Rectangle
                         {
                             Width = stepWidth,
@@ -335,7 +337,7 @@ public partial class UpgradeView : UserControl
                             RadiusX = 3,
                             RadiusY = 3,
                             Fill = GetStepBrush(stepIndex),
-                            ToolTip = $"{step.Name}\n{step.Start:yyyy-MM-dd HH:mm:ss.fff} - {(step.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
+                            ToolTip = $"{step.Name}\nDuration: {stepDurationText}\n{step.Start:yyyy-MM-dd HH:mm:ss.fff} - {(step.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
                         };
                         Canvas.SetLeft(stepBar, stepX);
                         Canvas.SetTop(stepBar, stepY);
@@ -344,10 +346,7 @@ public partial class UpgradeView : UserControl
                         var stepRenderedWidth = stepWidth * _zoom;
                         if (stepRenderedWidth >= 14)
                         {
-                            var stepDuration = step.End is { } stepEndTime
-                                ? FormatDuration(stepEndTime - step.Start)
-                                : "ongoing";
-                            AddStepText($"{step.Name} ({stepDuration})", stepX * _zoom, stepY,
+                            AddStepText($"{step.Name} ({stepDurationText})", stepX * _zoom, stepY,
                                 stepRenderedWidth, GetStepBrush(stepIndex));
                         }
                     }
