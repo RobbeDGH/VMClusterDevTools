@@ -14,7 +14,7 @@ namespace VMClusterDevTools.Views;
 
 public partial class UpgradeView : UserControl
 {
-    private const string UpgradeRootTemplate = @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\Upgrades";
+    private const string UpgradeRootTemplate = @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\Upgrades";
     private const double LabelWidth = 150;
     private const double RowHeight = 86;
     private const double TimelineTop = 42;
