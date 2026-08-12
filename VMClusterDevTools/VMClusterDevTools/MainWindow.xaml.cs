@@ -70,12 +70,14 @@ public partial class MainWindow : Window
         NavHealth.IsChecked = page == "health";
         NavDeploy.IsChecked = page == "deploy";
         NavLogs.IsChecked = page == "logs";
+        NavUpgrade.IsChecked = page == "upgrade";
         NavAttach.IsChecked = page == "attach";
         NavSettings.IsChecked = page == "settings";
 
         HealthPage.Visibility = page == "health" ? Visibility.Visible : Visibility.Collapsed;
         DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
         LogsPage.Visibility = page == "logs" ? Visibility.Visible : Visibility.Collapsed;
+        UpgradePage.Visibility = page == "upgrade" ? Visibility.Visible : Visibility.Collapsed;
         AttachPage.Visibility = page == "attach" ? Visibility.Visible : Visibility.Collapsed;
         SettingsHost.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
@@ -88,6 +90,9 @@ public partial class MainWindow : Window
         if (page == "logs")
             LogsPage.Activate(_appConfig, _selectedCluster);
 
+        if (page == "upgrade")
+            UpgradePage.Activate(_appConfig, _selectedCluster);
+
         if (page == "attach")
             AttachPage.Activate(_appConfig, _selectedCluster);
     }
@@ -95,6 +100,7 @@ public partial class MainWindow : Window
     private void NavHealth_Checked(object sender, RoutedEventArgs e) => NavigateTo("health");
     private void NavDeploy_Checked(object sender, RoutedEventArgs e) => NavigateTo("deploy");
     private void NavLogs_Checked(object sender, RoutedEventArgs e) => NavigateTo("logs");
+    private void NavUpgrade_Checked(object sender, RoutedEventArgs e) => NavigateTo("upgrade");
     private void NavAttach_Checked(object sender, RoutedEventArgs e) => NavigateTo("attach");
     private void NavSettings_Checked(object sender, RoutedEventArgs e) => NavigateTo("settings");
 

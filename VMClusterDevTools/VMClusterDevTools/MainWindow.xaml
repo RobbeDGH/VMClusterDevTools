@@ -193,6 +193,12 @@
                         <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
                               Data="M3 1C2.45 1 2 1.45 2 2V14C2 14.55 2.45 15 3 15H13C13.55 15 14 14.55 14 14V5L10 1H3Z M3 2H9V6H13V14H3V2Z M10 2L13 5H10V2Z M5 8H11V9H5Z M5 10H11V11H5Z M5 12H8V13H5Z"/>
                     </ToggleButton>
+                    <ToggleButton x:Name="NavUpgrade" Style="{StaticResource SidebarButtonStyle}"
+                                  ToolTip="Upgrades"
+                                  Checked="NavUpgrade_Checked">
+                        <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
+                              Data="M8 1L14 4.5V11.5L8 15L2 11.5V4.5L8 1Z M8 3L4 5.3V10.7L8 13L12 10.7V5.3L8 3Z M7 4.5H9V8H7V4.5Z M7 9H9V11H7V9Z"/>
+                    </ToggleButton>
                     <ToggleButton x:Name="NavAttach" Style="{StaticResource SidebarButtonStyle}"
                                   ToolTip="Attach"
                                   Checked="NavAttach_Checked">
@@ -217,6 +223,7 @@
             <views:HealthView x:Name="HealthPage" Visibility="Collapsed"/>
             <views:DeployView x:Name="DeployPage"/>
             <views:LogsView x:Name="LogsPage" Visibility="Collapsed"/>
+            <views:UpgradeView x:Name="UpgradePage" Visibility="Collapsed"/>
             <views:AttachView x:Name="AttachPage" Visibility="Collapsed"/>
             <Border x:Name="SettingsHost" Background="{DynamicResource WindowBg}" Visibility="Collapsed"/>
         </Grid>
