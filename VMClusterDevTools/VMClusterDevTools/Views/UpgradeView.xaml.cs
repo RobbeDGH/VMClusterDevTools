@@ -244,6 +244,7 @@ public partial class UpgradeView : UserControl
             var timeline = timelines[i];
             var y = TimelineTop + i * RowHeight;
             AddLabelText(timeline.NodeName, 12, y + 25, 13, FontWeights.SemiBold, "TextBrush");
+            AddLabelText(FormatNodeDuration(timeline.Phases), 12, y + 44, 10, FontWeights.Normal, "SubtextBrush");
             AddLine(0, y + 43, timelineWidth, y + 43, "Surface3Brush", 1);
 
             foreach (var phase in timeline.Phases.Select((value, index) => (value, index)))
@@ -265,7 +266,12 @@ public partial class UpgradeView : UserControl
                 TimelineCanvas.Children.Add(bar);
                 var renderedWidth = width * _zoom;
                 if (renderedWidth >= 14)
-                    AddPhaseText(phase.value.Name, x * _zoom, y + 31, renderedWidth);
+                {
+                    var durationText = phase.value.End is { } phaseEndTime
+                        ? FormatDuration(phaseEndTime - phase.value.Start)
+                        : "ongoing";
+                    AddPhaseText($"{phase.value.Name} ({durationText})", x * _zoom, y + 31, renderedWidth);
+                }
             }
         }
 
@@ -323,6 +329,27 @@ public partial class UpgradeView : UserControl
         Canvas.SetLeft(container, left);
         Canvas.SetTop(container, top);
         TimelineTextCanvas.Children.Add(container);
+    }
+
+    private static string FormatNodeDuration(List<Phase> phases)
+    {
+        if (phases.Count == 0)
+            return "";
+
+        var start = phases.Min(phase => phase.Start);
+        var end = phases.Max(phase => phase.End ?? phase.Start);
+        return $"Total: {FormatDuration(end - start)}";
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        if (duration.TotalMilliseconds < 1000)
+            return $"{Math.Max(0, duration.TotalMilliseconds):0} ms";
+        if (duration.TotalSeconds < 60)
+            return $"{duration.TotalSeconds:0.0} s";
+        if (duration.TotalMinutes < 60)
+            return $"{duration.TotalMinutes:0.0} min";
+        return $"{duration.TotalHours:0.0} h";
     }
 
     private void AddTimeMarkers(DateTime start, DateTime end, double scale)
