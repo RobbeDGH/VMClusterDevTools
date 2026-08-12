@@ -1,10 +1,12 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using VMClusterDevTools.Models;
 using IOPath = System.IO.Path;
 
@@ -36,10 +38,17 @@ public partial class UpgradeView : UserControl
     private Cluster? _selectedCluster;
     private UpgradeOption? _selectedUpgrade;
     private int _loadVersion;
+    private readonly ScaleTransform _zoomTransform = new(1, 1);
+    private List<NodeTimeline>? _renderedTimelines;
+    private double _zoom = 1;
+    private bool _isPanning;
+    private Point _panStartPoint;
+    private double _panStartHorizontalOffset;
 
     public UpgradeView()
     {
         InitializeComponent();
+        TimelineCanvas.LayoutTransform = _zoomTransform;
     }
 
     public void Activate(AppConfig config, Cluster? selectedCluster)
@@ -187,12 +196,21 @@ public partial class UpgradeView : UserControl
 
     private void RenderTimelines(List<NodeTimeline> timelines)
     {
+        _renderedTimelines = timelines;
         TimelineCanvas.Children.Clear();
+        TimelineTextCanvas.Children.Clear();
+        TimelineLabelsCanvas.Children.Clear();
         var allPhases = timelines.SelectMany(timeline => timeline.Phases).ToList();
         if (allPhases.Count == 0)
         {
             TimelineCanvas.Width = 600;
             TimelineCanvas.Height = 80;
+            TimelineTextCanvas.Width = 600;
+            TimelineTextCanvas.Height = 80;
+            TimelineContentGrid.Width = 600;
+            TimelineContentGrid.Height = 80;
+            TimelineLabelsCanvas.Width = LabelWidth;
+            TimelineLabelsCanvas.Height = 80;
             UpgradeStatus.Text = "No phases were found in the selected progress logs.";
             return;
         }
@@ -205,24 +223,32 @@ public partial class UpgradeView : UserControl
         var duration = (end - start).TotalSeconds;
         var scale = Math.Max(1.5, 900 / duration);
         var timelineWidth = Math.Max(900, duration * scale);
-        var contentWidth = LabelWidth + timelineWidth + TimelineRightPadding;
-        TimelineCanvas.Width = contentWidth;
+        var baseContentWidth = timelineWidth + TimelineRightPadding;
+        var renderedContentWidth = baseContentWidth * _zoom;
+        TimelineCanvas.Width = baseContentWidth;
         TimelineCanvas.Height = TimelineTop + timelines.Count * RowHeight + 20;
+        TimelineTextCanvas.Width = renderedContentWidth;
+        TimelineTextCanvas.Height = TimelineCanvas.Height;
+        TimelineContentGrid.Width = renderedContentWidth;
+        TimelineContentGrid.Height = TimelineCanvas.Height;
+        TimelineLabelsCanvas.Width = LabelWidth;
+        TimelineLabelsCanvas.Height = TimelineCanvas.Height;
 
-        AddText("Timeline", 8, 10, 12, FontWeights.SemiBold, "TextBrush");
-        AddText(start.ToString("yyyy-MM-dd HH:mm:ss"), LabelWidth, 10, 11, FontWeights.Normal, "SubtextBrush");
-        AddText(end.ToString("HH:mm:ss"), LabelWidth + timelineWidth - 55, 10, 11, FontWeights.Normal, "SubtextBrush");
+        AddLabelText("Timeline", 8, 10, 12, FontWeights.SemiBold, "TextBrush");
+        AddText(start.ToString("yyyy-MM-dd HH:mm:ss"), 0, 10, 11, FontWeights.Normal, "SubtextBrush");
+        AddText(end.ToString("HH:mm:ss"), (timelineWidth - 55) * _zoom, 10, 11, FontWeights.Normal, "SubtextBrush");
+        AddTimeMarkers(start, end, scale);
 
         for (var i = 0; i < timelines.Count; i++)
         {
             var timeline = timelines[i];
             var y = TimelineTop + i * RowHeight;
-            AddText(timeline.NodeName, 12, y + 25, 13, FontWeights.SemiBold, "TextBrush");
-            AddLine(LabelWidth, y + 43, LabelWidth + timelineWidth, y + 43, "Surface3Brush", 1);
+            AddLabelText(timeline.NodeName, 12, y + 25, 13, FontWeights.SemiBold, "TextBrush");
+            AddLine(0, y + 43, timelineWidth, y + 43, "Surface3Brush", 1);
 
             foreach (var phase in timeline.Phases.Select((value, index) => (value, index)))
             {
-                var x = LabelWidth + (phase.value.Start - start).TotalSeconds * scale;
+                var x = (phase.value.Start - start).TotalSeconds * scale;
                 var phaseEnd = phase.value.End ?? phase.value.Start.AddSeconds(1);
                 var width = Math.Max(5, (phaseEnd - phase.value.Start).TotalSeconds * scale);
                 var bar = new Rectangle
@@ -237,8 +263,9 @@ public partial class UpgradeView : UserControl
                 Canvas.SetLeft(bar, x);
                 Canvas.SetTop(bar, y + 31);
                 TimelineCanvas.Children.Add(bar);
-                if (width >= 20)
-                    AddText(phase.value.Name, x + 6, y + 35, 10, FontWeights.SemiBold, "AccentFgBrush", width - 10);
+                var renderedWidth = width * _zoom;
+                if (renderedWidth >= 14)
+                    AddPhaseText(phase.value.Name, x * _zoom, y + 31, renderedWidth);
             }
         }
 
@@ -270,7 +297,85 @@ public partial class UpgradeView : UserControl
             block.Width = maxWidth.Value;
         Canvas.SetLeft(block, left);
         Canvas.SetTop(block, top);
-        TimelineCanvas.Children.Add(block);
+        TimelineTextCanvas.Children.Add(block);
+    }
+
+    private void AddPhaseText(string text, double left, double top, double width)
+    {
+        var container = new Border
+        {
+            Width = width,
+            Height = 24,
+            Padding = new Thickness(6, 0, 6, 0),
+            ClipToBounds = true,
+        };
+        var block = new TextBlock
+        {
+            Text = text,
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("AccentFgBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        container.Child = block;
+        Canvas.SetLeft(container, left);
+        Canvas.SetTop(container, top);
+        TimelineTextCanvas.Children.Add(container);
+    }
+
+    private void AddTimeMarkers(DateTime start, DateTime end, double scale)
+    {
+        var interval = GetMarkerInterval(scale * _zoom);
+        var firstMarker = start.AddSeconds(Math.Ceiling(start.TimeOfDay.TotalSeconds / interval) * interval
+            - start.TimeOfDay.TotalSeconds);
+
+        for (var marker = firstMarker; marker <= end; marker = marker.AddSeconds(interval))
+        {
+            var x = (marker - start).TotalSeconds * scale;
+            AddDashedLine(x * _zoom, TimelineTop, x * _zoom, TimelineCanvas.Height, "SubtextBrush");
+            AddText(marker.ToString(interval < 60 ? "HH:mm:ss" : "HH:mm"),
+                x * _zoom + 4, 26, 10, FontWeights.Normal, "SubtextBrush");
+        }
+    }
+
+    private static double GetMarkerInterval(double renderedScale)
+    {
+        var candidates = new[] { 1d, 5, 10, 30, 60, 300, 600, 1800, 3600, 7200, 14400, 21600, 43200, 86400 };
+        var selected = candidates.FirstOrDefault(interval => interval * renderedScale >= 100);
+        return selected > 0 ? selected : candidates[^1];
+    }
+
+    private void AddDashedLine(double x1, double y1, double x2, double y2, string brushKey)
+    {
+        var line = new Line
+        {
+            X1 = x1,
+            Y1 = y1,
+            X2 = x2,
+            Y2 = y2,
+            Stroke = (Brush)FindResource(brushKey),
+            StrokeThickness = 1,
+            Opacity = 0.35,
+            StrokeDashArray = [3, 3],
+        };
+        TimelineTextCanvas.Children.Add(line);
+    }
+
+    private void AddLabelText(string text, double left, double top, double fontSize, FontWeight weight, string brushKey)
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            FontSize = fontSize,
+            FontWeight = weight,
+            Foreground = (Brush)FindResource(brushKey),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        Canvas.SetLeft(block, left);
+        Canvas.SetTop(block, top);
+        TimelineLabelsCanvas.Children.Add(block);
     }
 
     private void AddLine(double x1, double y1, double x2, double y2, string brushKey, double thickness)
@@ -290,8 +395,89 @@ public partial class UpgradeView : UserControl
     private void ClearTimeline(string status)
     {
         TimelineCanvas.Children.Clear();
+        TimelineTextCanvas.Children.Clear();
+        TimelineLabelsCanvas.Children.Clear();
         TimelineCanvas.Width = 600;
         TimelineCanvas.Height = 80;
+        TimelineTextCanvas.Width = 600;
+        TimelineTextCanvas.Height = 80;
+        TimelineContentGrid.Width = 600;
+        TimelineContentGrid.Height = 80;
+        TimelineLabelsCanvas.Width = LabelWidth;
+        TimelineLabelsCanvas.Height = 80;
         UpgradeStatus.Text = status;
+    }
+
+    private void TimelineScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var pointer = e.GetPosition(TimelineScrollViewer);
+        var factor = e.Delta > 0 ? 1.2 : 1 / 1.2;
+        SetZoom(_zoom * factor, pointer);
+        e.Handled = true;
+    }
+
+    private void TimelineScrollViewer_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+            return;
+
+        _isPanning = true;
+        _panStartPoint = e.GetPosition(TimelineScrollViewer);
+        _panStartHorizontalOffset = TimelineScrollViewer.HorizontalOffset;
+        TimelineScrollViewer.Cursor = Cursors.SizeAll;
+        TimelineScrollViewer.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void TimelineScrollViewer_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isPanning)
+            return;
+
+        var current = e.GetPosition(TimelineScrollViewer);
+        TimelineScrollViewer.ScrollToHorizontalOffset(
+            _panStartHorizontalOffset - (current.X - _panStartPoint.X));
+        e.Handled = true;
+    }
+
+    private void TimelineScrollViewer_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || !_isPanning)
+            return;
+
+        _isPanning = false;
+        TimelineScrollViewer.Cursor = Cursors.Arrow;
+        TimelineScrollViewer.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void ResetZoom_Click(object sender, RoutedEventArgs e)
+    {
+        SetZoom(1, new Point(0, 0), keepAnchor: false);
+        TimelineScrollViewer.ScrollToHorizontalOffset(0);
+        TimelineScrollViewer.ScrollToVerticalOffset(0);
+    }
+
+    private void SetZoom(double requestedZoom, Point viewportPoint, bool keepAnchor = true)
+    {
+        var newZoom = Math.Clamp(requestedZoom, 0.25, 20);
+        if (Math.Abs(newZoom - _zoom) < 0.001)
+            return;
+
+        var logicalX = (TimelineScrollViewer.HorizontalOffset + viewportPoint.X) / _zoom;
+        _zoom = newZoom;
+        _zoomTransform.ScaleX = _zoom;
+        _zoomTransform.ScaleY = 1;
+        if (_renderedTimelines is not null)
+            RenderTimelines(_renderedTimelines);
+
+        if (!keepAnchor)
+            return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            TimelineScrollViewer.UpdateLayout();
+            TimelineScrollViewer.ScrollToHorizontalOffset(logicalX * _zoom - viewportPoint.X);
+        }, DispatcherPriority.Loaded);
     }
 }

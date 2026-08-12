@@ -1,4 +1,4 @@
-<UserControl x:Class="VMClusterDevTools.Views.UpgradeView"
+﻿<UserControl x:Class="VMClusterDevTools.Views.UpgradeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border Padding="12" Background="{DynamicResource WindowBg}">
@@ -28,13 +28,32 @@
                 </StackPanel>
             </Grid>
 
-            <TextBlock x:Name="UpgradeStatus" Grid.Row="1" Margin="0,0,0,8"
-                       Foreground="{DynamicResource SubtextBrush}" FontSize="11"/>
+            <Grid Grid.Row="1" Margin="0,0,0,8">
+                <TextBlock x:Name="UpgradeStatus"
+                           Foreground="{DynamicResource SubtextBrush}" FontSize="11"/>
+                <Button Content="Reset zoom" HorizontalAlignment="Right"
+                        Padding="8,3" FontSize="11" Click="ResetZoom_Click"/>
+            </Grid>
 
             <Border Grid.Row="2" BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <Canvas x:Name="TimelineCanvas" Background="{DynamicResource SurfaceBrush}"/>
-                </ScrollViewer>
+                <Grid Background="{DynamicResource SurfaceBrush}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Canvas x:Name="TimelineLabelsCanvas" Grid.Column="0"/>
+                    <ScrollViewer x:Name="TimelineScrollViewer" Grid.Column="1"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                  PreviewMouseWheel="TimelineScrollViewer_PreviewMouseWheel"
+                                  PreviewMouseDown="TimelineScrollViewer_PreviewMouseDown"
+                                  PreviewMouseMove="TimelineScrollViewer_PreviewMouseMove"
+                                  PreviewMouseUp="TimelineScrollViewer_PreviewMouseUp">
+                        <Grid x:Name="TimelineContentGrid">
+                            <Canvas x:Name="TimelineCanvas"/>
+                            <Canvas x:Name="TimelineTextCanvas"/>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </Grid>
     </Border>
