@@ -25,7 +25,10 @@ public partial class UpgradeView : UserControl
         @"Finished\s+'([^']+)':",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    private sealed record UpgradeOption(string DisplayName, string DirectoryName);
+    private sealed record UpgradeOption(string DisplayName, string DirectoryName)
+    {
+        public override string ToString() => DisplayName;
+    }
     private sealed record Phase(string Name, DateTime Start, DateTime? End);
     private sealed record NodeTimeline(string NodeName, List<Phase> Phases);
 
