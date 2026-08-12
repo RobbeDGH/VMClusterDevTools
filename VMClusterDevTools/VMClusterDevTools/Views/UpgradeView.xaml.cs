@@ -26,12 +26,19 @@ public partial class UpgradeView : UserControl
     private static readonly Regex s_phaseEnd = new(
         @"Finished\s+'([^']+)':",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex s_stepStart = new(
+        @"Executing\s+'([^']+)'",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex s_stepEnd = new(
+        @"Completed\s+step\s+'([^']+)'",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private sealed record UpgradeOption(string DisplayName, string DirectoryName)
     {
         public override string ToString() => DisplayName;
     }
-    private sealed record Phase(string Name, DateTime Start, DateTime? End);
+    private sealed record Step(string Name, DateTime Start, DateTime? End);
+    private sealed record Phase(string Name, DateTime Start, DateTime? End, List<Step> Steps);
     private sealed record NodeTimeline(string NodeName, List<Phase> Phases);
 
     private AppConfig _appConfig = new();
@@ -41,9 +48,11 @@ public partial class UpgradeView : UserControl
     private readonly ScaleTransform _zoomTransform = new(1, 1);
     private List<NodeTimeline>? _renderedTimelines;
     private double _zoom = 1;
+    private bool _showSteps;
     private bool _isPanning;
     private Point _panStartPoint;
     private double _panStartHorizontalOffset;
+    private double _panStartVerticalOffset;
 
     public UpgradeView()
     {
@@ -172,7 +181,40 @@ public partial class UpgradeView : UserControl
             var start = s_phaseStart.Match(fields[3]);
             if (start.Success)
             {
-                phases.Add(new Phase(start.Groups[1].Value, timestamp, null));
+                phases.Add(new Phase(start.Groups[1].Value, timestamp, null, []));
+                continue;
+            }
+
+            var stepStart = s_stepStart.Match(fields[3]);
+            if (stepStart.Success)
+            {
+                var phase = phases.LastOrDefault(item => item.End is null);
+                phase?.Steps.Add(new Step(stepStart.Groups[1].Value, timestamp, null));
+                continue;
+            }
+
+            var stepEnd = s_stepEnd.Match(fields[3]);
+            if (stepEnd.Success)
+            {
+                var matched = false;
+                for (var phaseIndex = phases.Count - 1; phaseIndex >= 0; phaseIndex--)
+                {
+                    var phase = phases[phaseIndex];
+                    for (var stepIndex = phase.Steps.Count - 1; stepIndex >= 0; stepIndex--)
+                    {
+                        if (phase.Steps[stepIndex].End is null &&
+                            string.Equals(phase.Steps[stepIndex].Name, stepEnd.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+                        {
+                            phase.Steps[stepIndex] = phase.Steps[stepIndex] with { End = timestamp };
+                            matched = true;
+                            break;
+                        }
+                    }
+
+                    if (matched)
+                        break;
+                }
+
                 continue;
             }
 
@@ -226,23 +268,25 @@ public partial class UpgradeView : UserControl
         var baseContentWidth = timelineWidth + TimelineRightPadding;
         var renderedContentWidth = baseContentWidth * _zoom;
         TimelineCanvas.Width = baseContentWidth;
-        TimelineCanvas.Height = TimelineTop + timelines.Count * RowHeight + 20;
+        var totalHeight = TimelineTop + timelines.Sum(GetTimelineRowHeight) + 20;
+        TimelineCanvas.Height = totalHeight;
         TimelineTextCanvas.Width = renderedContentWidth;
-        TimelineTextCanvas.Height = TimelineCanvas.Height;
+        TimelineTextCanvas.Height = totalHeight;
         TimelineContentGrid.Width = renderedContentWidth;
-        TimelineContentGrid.Height = TimelineCanvas.Height;
+        TimelineContentGrid.Height = totalHeight;
         TimelineLabelsCanvas.Width = LabelWidth;
-        TimelineLabelsCanvas.Height = TimelineCanvas.Height;
+        TimelineLabelsCanvas.Height = totalHeight;
 
         AddLabelText("Timeline", 8, 10, 12, FontWeights.SemiBold, "TextBrush");
         AddText(start.ToString("yyyy-MM-dd HH:mm:ss"), 0, 10, 11, FontWeights.Normal, "SubtextBrush");
         AddText(end.ToString("HH:mm:ss"), (timelineWidth - 55) * _zoom, 10, 11, FontWeights.Normal, "SubtextBrush");
         AddTimeMarkers(start, end, scale);
 
+        var rowTop = TimelineTop;
         for (var i = 0; i < timelines.Count; i++)
         {
             var timeline = timelines[i];
-            var y = TimelineTop + i * RowHeight;
+            var y = rowTop;
             AddLabelText(timeline.NodeName, 12, y + 25, 13, FontWeights.SemiBold, "TextBrush");
             AddLabelText(FormatNodeDuration(timeline.Phases), 12, y + 44, 10, FontWeights.Normal, "SubtextBrush");
             AddLine(0, y + 43, timelineWidth, y + 43, "Surface3Brush", 1);
@@ -273,10 +317,84 @@ public partial class UpgradeView : UserControl
                     AddPhaseText($"{phase.value.Name} ({durationText})", x * _zoom, y + 31,
                         renderedWidth, GetPhaseBrush(phase.index));
                 }
+
+                if (_showSteps)
+                {
+                    var stepLanes = AssignStepLanes(phase.value.Steps);
+                    for (var stepIndex = 0; stepIndex < phase.value.Steps.Count; stepIndex++)
+                    {
+                        var step = phase.value.Steps[stepIndex];
+                        var stepEnd = step.End ?? step.Start.AddSeconds(1);
+                        var stepWidth = Math.Max(3, (stepEnd - step.Start).TotalSeconds * scale);
+                        var stepX = (step.Start - start).TotalSeconds * scale;
+                        var stepY = y + 60 + stepLanes[stepIndex] * 22;
+                        var stepBar = new Rectangle
+                        {
+                            Width = stepWidth,
+                            Height = 18,
+                            RadiusX = 3,
+                            RadiusY = 3,
+                            Fill = GetStepBrush(stepIndex),
+                            ToolTip = $"{step.Name}\n{step.Start:yyyy-MM-dd HH:mm:ss.fff} - {(step.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
+                        };
+                        Canvas.SetLeft(stepBar, stepX);
+                        Canvas.SetTop(stepBar, stepY);
+                        TimelineCanvas.Children.Add(stepBar);
+
+                        var stepRenderedWidth = stepWidth * _zoom;
+                        if (stepRenderedWidth >= 14)
+                        {
+                            var stepDuration = step.End is { } stepEndTime
+                                ? FormatDuration(stepEndTime - step.Start)
+                                : "ongoing";
+                            AddStepText($"{step.Name} ({stepDuration})", stepX * _zoom, stepY,
+                                stepRenderedWidth, GetStepBrush(stepIndex));
+                        }
+                    }
+                }
             }
+
+            rowTop += GetTimelineRowHeight(timeline);
         }
 
         UpgradeStatus.Text = $"{timelines.Count} node(s), {allPhases.Count} phase(s).";
+    }
+
+    private double GetTimelineRowHeight(NodeTimeline timeline)
+    {
+        if (!_showSteps)
+            return RowHeight;
+
+        var laneCount = timeline.Phases
+            .Select(phase => AssignStepLanes(phase.Steps).DefaultIfEmpty(-1).Max() + 1)
+            .DefaultIfEmpty(0)
+            .Max();
+        return 82 + laneCount * 22;
+    }
+
+    private static List<int> AssignStepLanes(List<Step> steps)
+    {
+        var laneEnds = new List<DateTime>();
+        var lanes = new List<int>(steps.Count);
+
+        foreach (var step in steps)
+        {
+            var stepEnd = step.End ?? DateTime.MaxValue;
+            var lane = laneEnds.FindIndex(end => end <= step.Start);
+            if (lane < 0)
+            {
+                lane = laneEnds.Count;
+                laneEnds.Add(stepEnd);
+            }
+            else
+            {
+                laneEnds[lane] = stepEnd;
+            }
+
+            lanes.Add(lane);
+        }
+
+        return lanes;
     }
 
     private Brush GetPhaseBrush(int index)
@@ -286,6 +404,17 @@ public partial class UpgradeView : UserControl
             0 => "AccentBrush",
             1 => "GreenBrush",
             _ => "OrangeBrush",
+        };
+        return (Brush)FindResource(key);
+    }
+
+    private Brush GetStepBrush(int index)
+    {
+        var key = (index % 3) switch
+        {
+            0 => "AccentHoverBrush",
+            1 => "Surface3Brush",
+            _ => "SubtextBrush",
         };
         return (Brush)FindResource(key);
     }
@@ -328,6 +457,30 @@ public partial class UpgradeView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         };
         container.Child = block;
+        Canvas.SetLeft(container, left);
+        Canvas.SetTop(container, top);
+        TimelineTextCanvas.Children.Add(container);
+    }
+
+    private void AddStepText(string text, double left, double top, double width, Brush background)
+    {
+        var container = new Border
+        {
+            Width = width,
+            Height = 18,
+            Padding = new Thickness(5, 0, 5, 0),
+            Background = background,
+            ClipToBounds = true,
+        };
+        container.Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 9,
+            Foreground = (Brush)FindResource("AccentFgBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         Canvas.SetLeft(container, left);
         Canvas.SetTop(container, top);
         TimelineTextCanvas.Children.Add(container);
@@ -439,6 +592,14 @@ public partial class UpgradeView : UserControl
 
     private void TimelineScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            TimelineVerticalScrollViewer.ScrollToVerticalOffset(
+                TimelineVerticalScrollViewer.VerticalOffset - e.Delta);
+            e.Handled = true;
+            return;
+        }
+
         var pointer = e.GetPosition(TimelineScrollViewer);
         var factor = e.Delta > 0 ? 1.2 : 1 / 1.2;
         SetZoom(_zoom * factor, pointer);
@@ -453,6 +614,7 @@ public partial class UpgradeView : UserControl
         _isPanning = true;
         _panStartPoint = e.GetPosition(TimelineScrollViewer);
         _panStartHorizontalOffset = TimelineScrollViewer.HorizontalOffset;
+        _panStartVerticalOffset = TimelineVerticalScrollViewer.VerticalOffset;
         TimelineScrollViewer.Cursor = Cursors.SizeAll;
         TimelineScrollViewer.CaptureMouse();
         e.Handled = true;
@@ -466,6 +628,8 @@ public partial class UpgradeView : UserControl
         var current = e.GetPosition(TimelineScrollViewer);
         TimelineScrollViewer.ScrollToHorizontalOffset(
             _panStartHorizontalOffset - (current.X - _panStartPoint.X));
+        TimelineVerticalScrollViewer.ScrollToVerticalOffset(
+            _panStartVerticalOffset - (current.Y - _panStartPoint.Y));
         e.Handled = true;
     }
 
@@ -485,6 +649,13 @@ public partial class UpgradeView : UserControl
         SetZoom(1, new Point(0, 0), keepAnchor: false);
         TimelineScrollViewer.ScrollToHorizontalOffset(0);
         TimelineScrollViewer.ScrollToVerticalOffset(0);
+    }
+
+    private void ShowStepsCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        _showSteps = ShowStepsCheckBox.IsChecked == true;
+        if (_renderedTimelines is not null)
+            RenderTimelines(_renderedTimelines);
     }
 
     private void SetZoom(double requestedZoom, Point viewportPoint, bool keepAnchor = true)
