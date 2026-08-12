@@ -270,7 +270,8 @@ public partial class UpgradeView : UserControl
                     var durationText = phase.value.End is { } phaseEndTime
                         ? FormatDuration(phaseEndTime - phase.value.Start)
                         : "ongoing";
-                    AddPhaseText($"{phase.value.Name} ({durationText})", x * _zoom, y + 31, renderedWidth);
+                    AddPhaseText($"{phase.value.Name} ({durationText})", x * _zoom, y + 31,
+                        renderedWidth, GetPhaseBrush(phase.index));
                 }
             }
         }
@@ -306,13 +307,14 @@ public partial class UpgradeView : UserControl
         TimelineTextCanvas.Children.Add(block);
     }
 
-    private void AddPhaseText(string text, double left, double top, double width)
+    private void AddPhaseText(string text, double left, double top, double width, Brush background)
     {
         var container = new Border
         {
             Width = width,
             Height = 24,
             Padding = new Thickness(6, 0, 6, 0),
+            Background = background,
             ClipToBounds = true,
         };
         var block = new TextBlock
