@@ -9,23 +9,26 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="3"
-                                    Background="{DynamicResource SurfaceBrush}"
-                                    BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1"
-                                    Margin="0,0,6,0">
-                                <TextBlock x:Name="Check" Text="&#x2713;" FontSize="11" FontWeight="Bold"
-                                           Foreground="{DynamicResource AccentBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Visibility="Collapsed"/>
-                            </Border>
-                            <ContentPresenter VerticalAlignment="Center"/>
+                            <ContentPresenter VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <Grid Width="34" Height="18" Margin="0,0,7,0">
+                                <Border x:Name="Track" CornerRadius="9"
+                                        Background="{DynamicResource Surface2Brush}"
+                                        BorderBrush="{DynamicResource Surface3Brush}"
+                                        BorderThickness="1"/>
+                                <Ellipse x:Name="Thumb" Width="12" Height="12"
+                                         HorizontalAlignment="Left" Margin="3"
+                                         Fill="{DynamicResource SubtextBrush}"/>
+                            </Grid>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource AccentFgBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
