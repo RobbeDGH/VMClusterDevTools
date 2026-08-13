@@ -304,7 +304,7 @@ public partial class UpgradeView : UserControl
                     Height = 24,
                     RadiusX = 4,
                     RadiusY = 4,
-                    Fill = GetPhaseBrush(phase.index),
+                    Fill = GetPhaseBrush(phase.value.Name, phase.index),
                     ToolTip = $"{phase.value.Name}\nDuration: {phaseDurationText}\n{phase.value.Start:yyyy-MM-dd HH:mm:ss.fff} - {(phase.value.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
                 };
                 Canvas.SetLeft(bar, x);
@@ -314,7 +314,7 @@ public partial class UpgradeView : UserControl
                 if (renderedWidth >= 14)
                 {
                     AddPhaseText($"{phase.value.Name} ({phaseDurationText})", x * _zoom, y + 31,
-                        renderedWidth, GetPhaseBrush(phase.index));
+                        renderedWidth, GetPhaseBrush(phase.value.Name, phase.index));
                 }
 
                 if (_showSteps)
@@ -396,13 +396,21 @@ public partial class UpgradeView : UserControl
         return lanes;
     }
 
-    private Brush GetPhaseBrush(int index)
+    private Brush GetPhaseBrush(string phaseName, int index)
     {
-        var key = (index % 3) switch
+        var key = phaseName.ToLowerInvariant() switch
         {
-            0 => "AccentBrush",
-            1 => "GreenBrush",
-            _ => "OrangeBrush",
+            var name when name.Contains("prereq") => "GreenBrush",
+            var name when name.Contains("orch") && name.Contains("upgrade") => "AccentBrush",
+            var name when name.Contains("online") && name.Contains("upgrade") => "YellowBrush",
+            var name when name.Contains("offline") && name.Contains("upgrade") => "RedBrush",
+            var name when name.Contains("dataminer") && name.Contains("start") => "OrangeBrush",
+            _ => (index % 3) switch
+            {
+                0 => "AccentBrush",
+                1 => "GreenBrush",
+                _ => "OrangeBrush",
+            },
         };
         return (Brush)FindResource(key);
     }

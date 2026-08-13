@@ -13,6 +13,7 @@
     <SolidColorBrush x:Key="GreenBrush"     Color="#40a02b"/>
     <SolidColorBrush x:Key="RedBrush"       Color="#d20f39"/>
     <SolidColorBrush x:Key="OrangeBrush"    Color="#fe640b"/>
+    <SolidColorBrush x:Key="YellowBrush"    Color="#df8e1d"/>
     <SolidColorBrush x:Key="LogBg"          Color="#e6e9ef"/>
     <SolidColorBrush x:Key="LogFg"          Color="#4c4f69"/>
     <SolidColorBrush x:Key="AccentFgBrush"  Color="#eff1f5"/>
