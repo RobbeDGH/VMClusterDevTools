@@ -19,6 +19,7 @@ public partial class LogsView : UserControl
     [
         ("Folders", "Logging", @"\\{agent}\Skyline DataMiner\Logging\", false),
         ("Folders", "DxMs (Data)", @"\\{agent}\DxMs (Data)\", false),
+        ("Folders", "Upgrades", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\Upgrades", false),
 
         ("Native", "SLErrors", @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt", true),
         ("Native", "SLWatchdog2", @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt", false),
