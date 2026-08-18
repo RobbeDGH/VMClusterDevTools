@@ -37,6 +37,7 @@ public partial class LogsView : UserControl
         ("DxMs", "NodeRecovery", @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt", false),
         ("DxMs", "APIGateway", @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt", false),
         ("DxMs", "CloudGateway", @"\\{agent}\DxMs (Data)\DataMiner CloudGateway\Logs\SLCcaGateway.txt", false),
+        ("DxMs", "DataAPI", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner DataAPI\Logs\SLDataApi.txt", false),
     ];
 
     private const int LogPreviewLineCount = 10_000;
