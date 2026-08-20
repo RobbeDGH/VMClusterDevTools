@@ -24,6 +24,9 @@ public partial class AttachView : UserControl
     ];
 
     private AppConfig _appConfig = new();
+    private int _attachProcessLoadVersion;
+    private bool _isSelectingAttachAgent;
+    public event Action<Cluster?>? ClusterChanged;
 
     public AttachView()
     {
@@ -53,6 +56,7 @@ public partial class AttachView : UserControl
     {
         if (AttachClusterSelector.SelectedItem is Cluster cluster)
         {
+            ClusterChanged?.Invoke(cluster);
             PopulateAttachAgentButtons(cluster.Agents);
             if (cluster.Agents.Count > 0)
                 SelectAttachAgent(cluster.Agents[0]);
@@ -79,10 +83,18 @@ public partial class AttachView : UserControl
 
     private void SelectAttachAgent(Agent agent)
     {
-        foreach (var item in AttachAgentSelector.Items)
+        _isSelectingAttachAgent = true;
+        try
         {
-            if (item is ToggleButton tb)
-                tb.IsChecked = ReferenceEquals(tb.Tag, agent);
+            foreach (var item in AttachAgentSelector.Items)
+            {
+                if (item is ToggleButton tb)
+                    tb.IsChecked = ReferenceEquals(tb.Tag, agent);
+            }
+        }
+        finally
+        {
+            _isSelectingAttachAgent = false;
         }
 
         PopulateAttachProcesses(agent);
@@ -90,7 +102,7 @@ public partial class AttachView : UserControl
 
     private void AttachAgentToggle_Checked(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton clicked)
+        if (_isSelectingAttachAgent || sender is not ToggleButton clicked)
             return;
 
         foreach (var item in AttachAgentSelector.Items)
@@ -104,6 +116,7 @@ public partial class AttachView : UserControl
 
     private void PopulateAttachProcesses(Agent? agent)
     {
+        var version = ++_attachProcessLoadVersion;
         AttachProcessPanel.Children.Clear();
 
         if (agent is null)
@@ -178,22 +191,21 @@ public partial class AttachView : UserControl
         }
 
         AttachProcessPanel.Children.Add(grid);
-        _ = RefreshAttachIndicatorsAsync(agent, indicators);
+        _ = RefreshAttachIndicatorsAsync(agent, indicators, version);
     }
 
-    private async Task RefreshAttachIndicatorsAsync(Agent agent, List<(TextBlock Indicator, AttachProcessConfig Process)> indicators)
+    private async Task RefreshAttachIndicatorsAsync(
+        Agent agent,
+        List<(TextBlock Indicator, AttachProcessConfig Process)> indicators,
+        int version)
     {
-        var currentPanel = AttachProcessPanel.Children.Count > 0
-            ? AttachProcessPanel.Children[0]
-            : null;
-
         var hostname = agent.Hostname;
 
         foreach (var (indicator, process) in indicators)
         {
             bool canAttach = await Task.Run(() => VisualStudioHelper.CanAttach(hostname, process));
 
-            if (AttachProcessPanel.Children.Count == 0 || AttachProcessPanel.Children[0] != currentPanel)
+            if (version != _attachProcessLoadVersion)
                 return;
 
             indicator.Text = canAttach ? "\u2714" : "\u2718";

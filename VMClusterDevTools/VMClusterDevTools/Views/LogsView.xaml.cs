@@ -69,6 +69,7 @@ public partial class LogsView : UserControl
     private string _currentLogFilePath = "";
     private int _logFileLoadVersion;
     private int _previewLoadVersion;
+    public event Action<Cluster?>? ClusterChanged;
 
     public LogsView()
     {
@@ -99,6 +100,7 @@ public partial class LogsView : UserControl
     {
         if (LogClusterSelector.SelectedItem is Cluster cluster)
         {
+            ClusterChanged?.Invoke(cluster);
             PopulateLogAgentButtons(cluster.Agents);
             if (cluster.Agents.Count > 0)
                 SelectLogAgent(cluster.Agents[0]);

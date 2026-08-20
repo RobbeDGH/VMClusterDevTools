@@ -8,7 +8,7 @@ namespace VMClusterDevTools.Services;
 
 public static class VisualStudioHelper
 {
-    private const string DteVersionPrefix = "!VisualStudio.DTE.18.0";
+    private const string DteVersionPrefix = "!VisualStudio.DTE.";
     private const int DefaultRemoteDebugPort = 4026;
 
     /// <summary>
@@ -76,7 +76,7 @@ public static class VisualStudioHelper
     }
 
     /// <summary>
-    /// Enumerates all running VS 2026 instances from the ROT.
+    /// Enumerates all running Visual Studio instances from the ROT.
     /// </summary>
     private static List<(DTE2 Dte, int Pid, string Solution)> GetRunningInstances()
     {
@@ -109,7 +109,7 @@ public static class VisualStudioHelper
     }
 
     /// <summary>
-    /// Finds a running VS 2026 instance, preferring one with the given solution open.
+    /// Finds a running Visual Studio instance, preferring one with the given solution open.
     /// </summary>
     private static DTE2 FindVisualStudioInstance(string solutionName, Action<string>? log)
     {
@@ -117,7 +117,7 @@ public static class VisualStudioHelper
 
         if (instances.Count == 0)
             throw new InvalidOperationException(
-                "No running Visual Studio 2026 instance was found.");
+                "No running Visual Studio instance was found.");
 
         if (instances.Count == 1)
         {

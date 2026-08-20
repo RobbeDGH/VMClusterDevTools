@@ -53,6 +53,7 @@ public partial class UpgradeView : UserControl
     private Point _panStartPoint;
     private double _panStartHorizontalOffset;
     private double _panStartVerticalOffset;
+    public event Action<Cluster?>? ClusterChanged;
 
     public UpgradeView()
     {
@@ -78,6 +79,7 @@ public partial class UpgradeView : UserControl
         }
 
         _selectedCluster = cluster;
+        ClusterChanged?.Invoke(cluster);
         _selectedUpgrade = null;
         ClearTimeline("Loading upgrades...");
         var version = ++_loadVersion;

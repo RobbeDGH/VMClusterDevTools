@@ -23,7 +23,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DeployPage.ClusterChanged += cluster => _selectedCluster = cluster;
+        DeployPage.ClusterChanged += OnClusterChanged;
+        HealthPage.ClusterChanged += OnClusterChanged;
+        LogsPage.ClusterChanged += OnClusterChanged;
+        UpgradePage.ClusterChanged += OnClusterChanged;
+        AttachPage.ClusterChanged += OnClusterChanged;
         var theme = ReadLastTheme() == "light" ? "light" : "dark";
         ApplyTheme(theme, updateDwm: false);
         LoadConfig();
@@ -117,6 +121,16 @@ public partial class MainWindow : Window
     }
 
     private void ApplyThemeFromSettings(string theme) => ApplyTheme(theme);
+
+    private void OnClusterChanged(Cluster? cluster)
+    {
+        _selectedCluster = cluster;
+        if (cluster is not null)
+        {
+            try { File.WriteAllText(DeployView.LastClusterPath, cluster.Name); }
+            catch { }
+        }
+    }
 
     private static string? ReadLastTheme()
     {

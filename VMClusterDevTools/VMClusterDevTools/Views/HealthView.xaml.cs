@@ -22,6 +22,7 @@ public partial class HealthView : UserControl
 
     private readonly HealthService _healthService = new();
     private AppConfig _appConfig = new();
+    public event Action<Cluster?>? ClusterChanged;
     private CancellationTokenSource? _cts;
 
     public HealthView()
@@ -50,7 +51,10 @@ public partial class HealthView : UserControl
     private void HealthClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (HealthClusterSelector.SelectedItem is Cluster cluster)
+        {
+            ClusterChanged?.Invoke(cluster);
             StartRefresh(cluster);
+        }
     }
 
     private void BtnRefreshHealth_Click(object sender, RoutedEventArgs e)
