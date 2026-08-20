@@ -122,8 +122,10 @@ public partial class UpgradeView : UserControl
             return Directory.Exists(root)
                 ? Directory.GetDirectories(root)
                     .Where(directory => File.Exists(IOPath.Combine(directory, "progress.log")))
+                    .OrderByDescending(directory => File.GetLastWriteTimeUtc(
+                        IOPath.Combine(directory, "progress.log")))
+                    .ThenBy(directory => IOPath.GetFileName(directory), StringComparer.OrdinalIgnoreCase)
                     .Select(directory => new UpgradeOption(IOPath.GetFileName(directory), IOPath.GetFileName(directory)))
-                    .OrderByDescending(option => option.DisplayName, StringComparer.OrdinalIgnoreCase)
                     .ToList()
                 : [];
         }
