@@ -43,6 +43,15 @@ public partial class LogsView : UserControl
     private const int LogPreviewLineCount = 10_000;
 
     private record LogFileButtonData(string Path, bool IsSLLogFile);
+    private record DiscoveredLogFile(
+        string Category,
+        string FileName,
+        string Path,
+        bool IsSLLogFile,
+        bool IsFolder,
+        bool IsSecondary,
+        bool Exists,
+        string GroupKey);
     private record SLLogEntry(string Level, string[] Fields, string[] ContinuationLines);
 
     private static readonly Regex s_slLogStartPattern =
@@ -58,6 +67,8 @@ public partial class LogsView : UserControl
     private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private string _currentLogFileName = "";
     private string _currentLogFilePath = "";
+    private int _logFileLoadVersion;
+    private int _previewLoadVersion;
 
     public LogsView()
     {
@@ -80,7 +91,7 @@ public partial class LogsView : UserControl
         {
             LogClusterSelector.SelectedItem = null;
             LogAgentSelector.Items.Clear();
-            PopulateLogFiles(null);
+            _ = PopulateLogFilesAsync(null);
         }
     }
 
@@ -92,7 +103,7 @@ public partial class LogsView : UserControl
             if (cluster.Agents.Count > 0)
                 SelectLogAgent(cluster.Agents[0]);
             else
-                PopulateLogFiles(null);
+                _ = PopulateLogFilesAsync(null);
         }
     }
 
@@ -120,7 +131,7 @@ public partial class LogsView : UserControl
                 tb.IsChecked = ReferenceEquals(tb.Tag, agent);
         }
 
-        PopulateLogFiles(agent);
+        _ = PopulateLogFilesAsync(agent);
     }
 
     private void LogAgentToggle_Checked(object sender, RoutedEventArgs e)
@@ -134,17 +145,122 @@ public partial class LogsView : UserControl
                 tb.IsChecked = false;
         }
 
-        PopulateLogFiles(clicked.Tag as Agent);
+        _ = PopulateLogFilesAsync(clicked.Tag as Agent);
     }
 
-    private void PopulateLogFiles(Agent? agent)
+    private async Task PopulateLogFilesAsync(Agent? agent)
     {
+        var version = ++_logFileLoadVersion;
         LogFilePanel.Children.Clear();
 
         if (agent is null)
+        {
+            LogFilesLoadingOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        LogFilesLoadingOverlay.Visibility = Visibility.Visible;
+        LogFilesLoadingProgress.Maximum = LogFiles.Length;
+        LogFilesLoadingProgress.Value = 0;
+        LogFilesLoadingText.Text = $"Loading log files (0/{LogFiles.Length})...";
+        var progress = new Progress<int>(completed =>
+        {
+            if (version != _logFileLoadVersion)
+                return;
+
+            LogFilesLoadingProgress.Value = completed;
+            LogFilesLoadingText.Text = $"Loading log files ({completed}/{LogFiles.Length})...";
+        });
+        var files = await Task.Run(() => DiscoverLogFiles(agent.Hostname, progress));
+        if (version != _logFileLoadVersion)
             return;
 
-        var categories = LogFiles.GroupBy(l => l.Category).ToList();
+        RenderLogFiles(files);
+        LogFilesLoadingOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private static List<DiscoveredLogFile> DiscoverLogFiles(string agent, IProgress<int> progress)
+    {
+        var discovered = new List<DiscoveredLogFile>();
+        for (var index = 0; index < LogFiles.Length; index++)
+        {
+            var (category, fileName, template, isSLLogFile) = LogFiles[index];
+            var resolvedPath = template.Replace("{agent}", agent, StringComparison.OrdinalIgnoreCase);
+            var isFolder = category == "Folders";
+            bool exists;
+            try
+            {
+                exists = isFolder ? Directory.Exists(resolvedPath) : File.Exists(resolvedPath);
+            }
+            catch (IOException)
+            {
+                exists = false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                exists = false;
+            }
+
+            discovered.Add(new DiscoveredLogFile(category, fileName, resolvedPath, isSLLogFile, isFolder, false, exists, resolvedPath));
+            if (!exists || isFolder)
+            {
+                progress.Report(index + 1);
+                continue;
+            }
+
+            var directory = Path.GetDirectoryName(resolvedPath) ?? "";
+            var baseName = Path.GetFileNameWithoutExtension(resolvedPath);
+            var extension = Path.GetExtension(resolvedPath);
+            try
+            {
+                var backupPath = Path.Combine(directory, baseName + "_BAK" + extension);
+                if (File.Exists(backupPath))
+                    discovered.Add(new DiscoveredLogFile(category, "BAK", backupPath, isSLLogFile, false, true, true, resolvedPath));
+
+                if (!Directory.Exists(directory))
+                    continue;
+
+                foreach (var rollover in Directory.GetFiles(directory, baseName + "*" + extension)
+                    .Where(path =>
+                    {
+                        var name = Path.GetFileNameWithoutExtension(path);
+                        if (name == baseName || name == baseName + "_BAK")
+                            return false;
+
+                        var suffix = name[baseName.Length..].TrimStart('_');
+                        return suffix.Length > 0 && suffix.All(char.IsDigit);
+                    })
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+                {
+                    var rolloverName = Path.GetFileNameWithoutExtension(rollover);
+                    discovered.Add(new DiscoveredLogFile(
+                        category,
+                        rolloverName[baseName.Length..].TrimStart('_'),
+                        rollover,
+                        isSLLogFile,
+                        false,
+                        true,
+                        true,
+                        resolvedPath));
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            progress.Report(index + 1);
+        }
+
+        return discovered;
+    }
+
+    private void RenderLogFiles(List<DiscoveredLogFile> files)
+    {
+        LogFilePanel.Children.Clear();
+        var categories = files.GroupBy(file => file.Category).ToList();
         var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         for (int i = 0; i < categories.Count; i++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -168,14 +284,8 @@ public partial class LogsView : UserControl
             grid.Children.Add(header);
 
             var stack = new StackPanel { Margin = new Thickness(0, 0, 32, 0) };
-            bool isFolder = group.Key == "Folders";
-
-            foreach (var (_, fileName, template, isSLLogFile) in group)
+            foreach (var primaryFile in group.Where(file => !file.IsSecondary))
             {
-                var resolvedPath = template.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase);
-                bool exists = false;
-                try { exists = isFolder ? Directory.Exists(resolvedPath) : File.Exists(resolvedPath); } catch { }
-
                 var logFileBtnStyle = (Style)FindResource("LogFileButtonStyle");
                 var logFileSecBtnStyle = (Style)FindResource("LogFileSecondaryButtonStyle");
 
@@ -184,90 +294,43 @@ public partial class LogsView : UserControl
                 {
                     Style = logFileBtnStyle,
                     Cursor = Cursors.Hand,
-                    Tag = new LogFileButtonData(resolvedPath, isSLLogFile),
-                    ToolTip = resolvedPath,
+                    Tag = new LogFileButtonData(primaryFile.Path, primaryFile.IsSLLogFile),
+                    ToolTip = primaryFile.Path,
                 };
 
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
                 sp.Children.Add(new TextBlock
                 {
-                    Text = exists ? "\u2714" : "\u2718",
+                    Text = primaryFile.Exists ? "\u2714" : "\u2718",
                     FontSize = 12,
                     FontWeight = FontWeights.Bold,
-                    Foreground = (Brush)FindResource(exists ? "GreenBrush" : "RedBrush"),
+                    Foreground = (Brush)FindResource(primaryFile.Exists ? "GreenBrush" : "RedBrush"),
                     Margin = new Thickness(0, 0, 8, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                 });
                 sp.Children.Add(new TextBlock
                 {
-                    Text = fileName,
+                    Text = primaryFile.FileName,
                     VerticalAlignment = VerticalAlignment.Center,
                 });
-
                 btn.Content = sp;
-                btn.Click += isFolder ? LogFolderButton_Click : LogFileButton_Click;
-                btn.IsEnabled = exists;
+                btn.Click += primaryFile.IsFolder ? LogFolderButton_Click : LogFileButton_Click;
+                btn.IsEnabled = primaryFile.Exists;
                 row.Children.Add(btn);
 
-                if (!isFolder)
+                foreach (var secondaryFile in group.Where(file =>
+                    file.IsSecondary && file.GroupKey == primaryFile.GroupKey))
                 {
-                    var bakPath = Path.Combine(
-                        Path.GetDirectoryName(resolvedPath) ?? "",
-                        Path.GetFileNameWithoutExtension(resolvedPath) + "_BAK" + Path.GetExtension(resolvedPath));
-                    bool bakExists = false;
-                    try { bakExists = File.Exists(bakPath); } catch { }
-
-                    if (bakExists)
+                    var secondaryButton = new Button
                     {
-                        var bakBtn = new Button
-                        {
-                            Content = "BAK",
-                            Style = logFileSecBtnStyle,
-                            Cursor = Cursors.Hand,
-                            Tag = new LogFileButtonData(bakPath, isSLLogFile),
-                            ToolTip = bakPath,
-                        };
-                        bakBtn.Click += LogFileButton_Click;
-                        row.Children.Add(bakBtn);
-                    }
-
-                    var dir = Path.GetDirectoryName(resolvedPath) ?? "";
-                    var baseName = Path.GetFileNameWithoutExtension(resolvedPath);
-                    var ext = Path.GetExtension(resolvedPath);
-                    try
-                    {
-                        if (Directory.Exists(dir))
-                        {
-                            var rolloverFiles = Directory.GetFiles(dir, baseName + "*" + ext)
-                                .Where(f =>
-                                {
-                                    var fn = Path.GetFileNameWithoutExtension(f);
-                                    if (fn == baseName || fn == baseName + "_BAK") return false;
-                                    var suffix = fn[baseName.Length..];
-                                    return suffix.TrimStart('_').All(char.IsDigit) && suffix.TrimStart('_').Length > 0;
-                                })
-                                .OrderBy(f => f)
-                                .ToList();
-
-                            foreach (var rollover in rolloverFiles)
-                            {
-                                var rolloverName = Path.GetFileNameWithoutExtension(rollover);
-                                var label = rolloverName[baseName.Length..].TrimStart('_');
-
-                                var rollBtn = new Button
-                                {
-                                    Content = label,
-                                    Style = logFileSecBtnStyle,
-                                    Cursor = Cursors.Hand,
-                                    Tag = new LogFileButtonData(rollover, isSLLogFile),
-                                    ToolTip = rollover,
-                                };
-                                rollBtn.Click += LogFileButton_Click;
-                                row.Children.Add(rollBtn);
-                            }
-                        }
-                    }
-                    catch { }
+                        Content = secondaryFile.FileName,
+                        Style = logFileSecBtnStyle,
+                        Cursor = Cursors.Hand,
+                        Tag = new LogFileButtonData(secondaryFile.Path, secondaryFile.IsSLLogFile),
+                        ToolTip = secondaryFile.Path,
+                    };
+                    secondaryButton.Click += LogFileButton_Click;
+                    row.Children.Add(secondaryButton);
                 }
 
                 stack.Children.Add(row);
@@ -299,22 +362,21 @@ public partial class LogsView : UserControl
             return;
         }
 
-        ShowLogPreview(data.Path, data.IsSLLogFile);
+        _ = ShowLogPreviewAsync(data.Path, data.IsSLLogFile);
     }
 
-    private void ShowLogPreview(string path, bool isSLLogFile)
+    private async Task ShowLogPreviewAsync(string path, bool isSLLogFile)
     {
+        var version = ++_previewLoadVersion;
+        LogPreviewLoadingOverlay.Visibility = Visibility.Visible;
+        LogPreviewBorder.Visibility = Visibility.Visible;
+        LogPreviewTitle.Text = $"Loading {Path.GetFileName(path)}...";
+
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(fs);
-            var allLines = new List<string>();
-            while (reader.ReadLine() is { } line)
-                allLines.Add(line);
-
-            var lines = allLines.Count > LogPreviewLineCount
-                ? allLines.Skip(allLines.Count - LogPreviewLineCount).ToList()
-                : allLines;
+            var lines = await Task.Run(() => ReadLogPreviewLines(path));
+            if (version != _previewLoadVersion)
+                return;
 
             LogPreviewTitle.Text = Path.GetFileName(path);
             _currentLogFileName = Path.GetFileName(path);
@@ -350,6 +412,24 @@ public partial class LogsView : UserControl
         {
             Debug.WriteLine($"Failed to preview log file: {ex.Message}");
         }
+        finally
+        {
+            if (version == _previewLoadVersion)
+                LogPreviewLoadingOverlay.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static List<string> ReadLogPreviewLines(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(fs);
+        var allLines = new List<string>();
+        while (reader.ReadLine() is { } line)
+            allLines.Add(line);
+
+        return allLines.Count > LogPreviewLineCount
+            ? allLines.Skip(allLines.Count - LogPreviewLineCount).ToList()
+            : allLines;
     }
 
     private void ScrollPreviewToEndAfterRender()
@@ -664,6 +744,8 @@ public partial class LogsView : UserControl
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         _searchDebounceTimer.Stop();
+        ++_previewLoadVersion;
+        LogPreviewLoadingOverlay.Visibility = Visibility.Collapsed;
         LogPreviewBorder.Visibility = Visibility.Collapsed;
         LogPreviewText.Document.Blocks.Clear();
         LogFilterBar.Visibility = Visibility.Collapsed;
