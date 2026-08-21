@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 
 namespace VMClusterDevTools.Services;
@@ -9,7 +10,18 @@ public enum RemoteTransport
     PsExec,
 }
 
-public record RemoteCommandResult(int ExitCode, string Output, RemoteTransport Transport);
+public record RemoteCommandResult(int ExitCode, string Output, RemoteTransport Transport, TimeSpan Duration)
+{
+    /// <summary>
+    /// A healthy PsExec call completes well under a second. Each Service Control Manager call that
+    /// has to time out on RPC over TCP before falling back to the named pipe costs 21 seconds, and
+    /// PsExec makes two of them (installing and removing PSEXESVC), so anything past this threshold
+    /// means at least one such timeout occurred.
+    /// </summary>
+    private static readonly TimeSpan s_slowPsExecThreshold = TimeSpan.FromSeconds(10);
+
+    public bool IsSlowPsExec => Transport == RemoteTransport.PsExec && Duration >= s_slowPsExecThreshold;
+}
 
 /// <summary>
 /// Executes a command on a remote agent, preferring WinRM and falling back to PsExec.
@@ -43,17 +55,20 @@ public class RemoteCommandRunner
 
     public async Task<RemoteCommandResult> RunAsync(string hostname, string command, CancellationToken ct)
     {
+        var stopwatch = Stopwatch.StartNew();
+
         if (_useWinRm && !_winRmUnavailable.ContainsKey(hostname))
         {
             var (exitCode, output) = await RunViaWinRmAsync(hostname, command, ct);
             if (!output.Contains(TransportFailureMarker, StringComparison.Ordinal))
-                return new RemoteCommandResult(exitCode, output, RemoteTransport.WinRm);
+                return new RemoteCommandResult(exitCode, output, RemoteTransport.WinRm, stopwatch.Elapsed);
 
             _winRmUnavailable[hostname] = true;
         }
 
+        stopwatch.Restart();
         var (psExecExit, psExecOutput) = await ProcessRunner.RunAsync(_psExecPath, $@"\\{hostname} {command}", ct);
-        return new RemoteCommandResult(psExecExit, StripPsExecBanner(psExecOutput), RemoteTransport.PsExec);
+        return new RemoteCommandResult(psExecExit, StripPsExecBanner(psExecOutput), RemoteTransport.PsExec, stopwatch.Elapsed);
     }
 
     private static async Task<(int ExitCode, string Output)> RunViaWinRmAsync(string hostname, string command, CancellationToken ct)

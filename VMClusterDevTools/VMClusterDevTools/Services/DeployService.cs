@@ -90,8 +90,15 @@ public class DeployService
                 var result = await _remoteCommandRunner.RunAsync(agent.Hostname, "cmd /c echo OK", ct);
                 var transport = result.Transport == RemoteTransport.WinRm ? "WinRM" : "PsExec";
                 agentLog(result.ExitCode == 0
-                    ? $"    ✔ Remote execution OK via {transport}."
+                    ? $"    ✔ Remote execution OK via {transport} ({result.Duration.TotalSeconds:F1}s)."
                     : $"    ⚠ Remote execution via {transport} returned exit code {result.ExitCode}.");
+
+                if (result.IsSlowPsExec)
+                {
+                    agentLog($"    ⚠ PsExec is slow on this agent. Enable the 'Remote Service Management'");
+                    agentLog($"      firewall rule group to avoid the Service Control Manager RPC timeout:");
+                    agentLog($"      Enable-NetFirewallRule -CimSession {agent.Hostname} -Group \"@FirewallAPI.dll,-29254\"");
+                }
             }
             catch (Exception ex)
             {
@@ -289,6 +296,14 @@ public class DeployService
 
         var result = await _remoteCommandRunner.RunAsync(agent.Hostname, command, ct);
         log($"│  │    Transport: {(result.Transport == RemoteTransport.WinRm ? "WinRM" : "PsExec")}");
+
+        if (result.IsSlowPsExec)
+        {
+            log($"│  │    ⚠ PsExec took {result.Duration.TotalSeconds:F1}s. The Service Control Manager most likely");
+            log($"│  │      timed out on RPC over TCP and fell back to named pipes over SMB.");
+            log($"│  │      Enable the 'Remote Service Management' firewall rule group on {agent.Hostname}:");
+            log($"│  │      Enable-NetFirewallRule -CimSession {agent.Hostname} -Group \"@FirewallAPI.dll,-29254\"");
+        }
 
         if (!string.IsNullOrWhiteSpace(result.Output))
         {
