@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using VMClusterDevTools.Models;
@@ -41,7 +40,7 @@ public class DeployService
         log($"Checking PsExec at '{_appConfig.PsExecPath}' ...");
         try
         {
-            var (exit, output) = await RunProcessAsync(_appConfig.PsExecPath, "", ct);
+            var (exit, output) = await ProcessRunner.RunAsync(_appConfig.PsExecPath, "", ct);
             log(exit == 0 || output.Contains("PsExec", StringComparison.OrdinalIgnoreCase)
                 ? "  ✔ PsExec found."
                 : $"  ⚠ PsExec returned exit code {exit}.");
@@ -86,7 +85,7 @@ public class DeployService
             agentLog($"  Checking PsExec to {agent.Hostname} ...");
             try
             {
-                var (exit, _) = await RunProcessAsync(_appConfig.PsExecPath, $@"\\{agent.Hostname} cmd /c echo OK", ct);
+                var (exit, _) = await ProcessRunner.RunAsync(_appConfig.PsExecPath, $@"\\{agent.Hostname} cmd /c echo OK", ct);
                 agentLog(exit == 0 ? "    ✔ PsExec OK." : $"    ⚠ PsExec exit code {exit}.");
             }
             catch (Exception ex)
@@ -285,7 +284,7 @@ public class DeployService
         var args = $"\\\\{agent.Hostname} {command}";
         log($"│  │    Executing remote command: {command}");
 
-        var (exitCode, output) = await RunProcessAsync(exe, args, ct);
+        var (exitCode, output) = await ProcessRunner.RunAsync(exe, args, ct);
         if (!string.IsNullOrWhiteSpace(output))
         {
             foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
@@ -305,28 +304,4 @@ public class DeployService
         line.StartsWith("Copying authentication key to", StringComparison.OrdinalIgnoreCase) ||
         line.StartsWith("Connecting to", StringComparison.OrdinalIgnoreCase) ||
         line.StartsWith("Connecting with PsExec service on", StringComparison.OrdinalIgnoreCase);
-
-    private static async Task<(int ExitCode, string Output)> RunProcessAsync(string fileName, string arguments, CancellationToken ct)
-    {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = fileName,
-                Arguments = arguments,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            },
-        };
-
-        process.Start();
-        var stdout = await process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = await process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-
-        var combined = string.IsNullOrWhiteSpace(stderr) ? stdout : $"{stdout}\n{stderr}";
-        return (process.ExitCode, combined);
-    }
 }

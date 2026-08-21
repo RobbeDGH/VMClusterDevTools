@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.RegularExpressions;
@@ -51,7 +50,7 @@ public class HealthService
 
     private static async Task<bool?> CheckProcessRunningAsync(string hostname, string imageName, CancellationToken ct)
     {
-        var (exitCode, output) = await RunProcessAsync(
+        var (exitCode, output) = await ProcessRunner.RunAsync(
             "tasklist.exe",
             ["/S", hostname, "/FI", $"IMAGENAME eq {imageName}", "/NH", "/FO", "CSV"],
             ct);
@@ -71,7 +70,7 @@ public class HealthService
 
     private static async Task<bool?> CheckServiceRunningAsync(string hostname, string serviceName, CancellationToken ct)
     {
-        var (exitCode, output) = await RunProcessAsync(
+        var (exitCode, output) = await ProcessRunner.RunAsync(
             "sc.exe",
             [$@"\\{hostname}", "query", serviceName],
             ct);
@@ -184,31 +183,5 @@ public class HealthService
     {
         var line = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return string.IsNullOrWhiteSpace(line) ? "Unknown error." : line.Trim();
-    }
-
-    private static async Task<(int ExitCode, string Output)> RunProcessAsync(string fileName, IEnumerable<string> arguments, CancellationToken ct)
-    {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = fileName,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            },
-        };
-
-        foreach (var arg in arguments)
-            process.StartInfo.ArgumentList.Add(arg);
-
-        process.Start();
-        var stdout = await process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = await process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-
-        var combined = string.IsNullOrWhiteSpace(stderr) ? stdout : $"{stdout}\n{stderr}";
-        return (process.ExitCode, combined);
     }
 }
