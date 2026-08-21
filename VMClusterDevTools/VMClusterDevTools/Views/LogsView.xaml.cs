@@ -18,7 +18,7 @@ public partial class LogsView : UserControl
     private static readonly (string Category, string FileName, string PathTemplate, bool IsSLLogFile)[] LogFiles =
     [
         ("Folders", "Logging", @"\\{agent}\Skyline DataMiner\Logging\", false),
-        ("Folders", "DxMs (Data)", @"\\{agent}\DxMs (Data)\", false),
+        ("Folders", "DxMs (Data)", @"\\{agent}\c$\ProgramData\Skyline Communications\", false),
         ("Folders", "Upgrades", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\Upgrades", false),
 
         ("Native", "SLErrors", @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt", true),
@@ -32,11 +32,11 @@ public partial class LogsView : UserControl
         ("Managed", "SLDBConnection", @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt", false),
         ("Managed", "SLCloudStorage", @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt", false),
 
-        ("DxMs", "Orchestrator", @"\\{agent}\DxMs (Data)\DataMiner Orchestrator\Logs\SLOrchestrator.txt", false),
-        ("DxMs", "StorageModule", @"\\{agent}\DxMs (Data)\DataMiner StorageModule\Logs\DataMiner StorageModule.txt", false),
-        ("DxMs", "NodeRecovery", @"\\{agent}\DxMs (Data)\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt", false),
-        ("DxMs", "APIGateway", @"\\{agent}\DxMs (Data)\DataMiner APIGateway\Logs\SLAPIGateway.txt", false),
-        ("DxMs", "CloudGateway", @"\\{agent}\DxMs (Data)\DataMiner CloudGateway\Logs\SLCcaGateway.txt", false),
+        ("DxMs", "Orchestrator", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\SLOrchestrator.txt", false),
+        ("DxMs", "StorageModule", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner StorageModule\Logs\DataMiner StorageModule.txt", false),
+        ("DxMs", "NodeRecovery", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner NodeRecovery\Logs\DataMiner NodeRecovery.txt", false),
+        ("DxMs", "APIGateway", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner APIGateway\Logs\SLAPIGateway.txt", false),
+        ("DxMs", "CloudGateway", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner CloudGateway\Logs\SLCcaGateway.txt", false),
         ("DxMs", "DataAPI", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner DataAPI\Logs\SLDataApi.txt", false),
     ];
 
@@ -204,7 +204,7 @@ public partial class LogsView : UserControl
             }
 
             discovered.Add(new DiscoveredLogFile(category, fileName, resolvedPath, isSLLogFile, isFolder, false, exists, resolvedPath));
-            if (!exists || isFolder)
+            if (isFolder)
             {
                 progress.Report(index + 1);
                 continue;
@@ -215,12 +215,17 @@ public partial class LogsView : UserControl
             var extension = Path.GetExtension(resolvedPath);
             try
             {
+                // Rollovers are looked up even when the base file is absent, because some DxMs only
+                // ever write numbered files such as "SLOrchestrator_025.txt".
+                if (!Directory.Exists(directory))
+                {
+                    progress.Report(index + 1);
+                    continue;
+                }
+
                 var backupPath = Path.Combine(directory, baseName + "_BAK" + extension);
                 if (File.Exists(backupPath))
                     discovered.Add(new DiscoveredLogFile(category, "BAK", backupPath, isSLLogFile, false, true, true, resolvedPath));
-
-                if (!Directory.Exists(directory))
-                    continue;
 
                 foreach (var rollover in Directory.GetFiles(directory, baseName + "*" + extension)
                     .Where(path =>
