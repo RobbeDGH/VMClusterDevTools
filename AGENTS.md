@@ -30,7 +30,9 @@ VMClusterDevTools/
       ClusterConfig.cs           ← ALL model types (AppConfig, Cluster, Agent, DeployAction,
                                    ActionStep subclasses, AttachProcessConfig)
     Services/
-      DeployService.cs           ← Runs deploy steps (file copy, psexec commands)
+      DeployService.cs           ← Runs deploy steps (file copy, remote commands)
+      RemoteCommandRunner.cs     ← Remote command execution: WinRM first, PsExec fallback
+      ProcessRunner.cs           ← Shared external-process helper (concurrent stdout/stderr drain)
       VisualStudioHelper.cs      ← VS DTE automation for attach
     Views/
       DeployView.xaml / .cs      ← Deploy tab (self-contained)
@@ -122,6 +124,7 @@ Tab content is show/hide via `Visibility` (not page navigation).
 ```
 AppConfig
   ├── PsExecPath: string
+  ├── UseWinRm: bool (default true)
   ├── Clusters: List<Cluster>
   │     └── Cluster { Name, Agents: List<Agent { Hostname, Enabled } > }
   └── Actions: List<DeployAction>
@@ -134,6 +137,22 @@ AppConfig
 `ActionStep` is polymorphic via `ActionStepConverter`. Source/Destination/Command support `{agent}` placeholder resolved at runtime.
 
 Config loaded from `appsettings.json` next to exe. Saved back via `AppConfig.Save()`.
+
+---
+
+## Remote command execution
+
+`RemoteTerminalCommandStep` runs through `RemoteCommandRunner`, which prefers **WinRM** (port 5985)
+and falls back to **PsExec** per agent when WinRM cannot be reached (e.g. non-domain machines).
+Failed WinRM hosts are cached, so a multi-step deploy pays the failed attempt once, not per step.
+
+Why WinRM is preferred: PsExec installs PSEXESVC through the Service Control Manager, and the SCM
+client tries RPC over TCP before the named pipe. On agents where the **"Remote Service Management"**
+firewall rule group is disabled, that TCP attempt is silently dropped and costs a full 21 second
+timeout per SCM call, so a trivial command takes ~42s instead of <1s. Diagnose with
+`Get-NetFirewallRule -CimSession <agent> | Where-Object DisplayGroup -eq 'Remote Service Management'`.
+
+Set `UseWinRm: false` in `appsettings.json` to always use PsExec.
 
 ---
 

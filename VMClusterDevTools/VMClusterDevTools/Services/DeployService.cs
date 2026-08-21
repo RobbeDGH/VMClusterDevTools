@@ -12,6 +12,7 @@ public class DeployService
     private readonly Action<int, int>? _setProgress;
     private readonly Action<Agent, bool>? _onAgentComplete;
     private readonly string _buildConfiguration;
+    private readonly RemoteCommandRunner _remoteCommandRunner;
 
     public DeployService(
         AppConfig appConfig,
@@ -27,6 +28,7 @@ public class DeployService
         _setProgress = setProgress;
         _onAgentComplete = onAgentComplete;
         _buildConfiguration = string.IsNullOrWhiteSpace(buildConfiguration) ? "Debug" : buildConfiguration;
+        _remoteCommandRunner = new RemoteCommandRunner(appConfig.PsExecPath, appConfig.UseWinRm);
     }
 
     // --- Validate ---
@@ -82,15 +84,18 @@ public class DeployService
                 }
             }
 
-            agentLog($"  Checking PsExec to {agent.Hostname} ...");
+            agentLog($"  Checking remote command execution on {agent.Hostname} ...");
             try
             {
-                var (exit, _) = await ProcessRunner.RunAsync(_appConfig.PsExecPath, $@"\\{agent.Hostname} cmd /c echo OK", ct);
-                agentLog(exit == 0 ? "    ✔ PsExec OK." : $"    ⚠ PsExec exit code {exit}.");
+                var result = await _remoteCommandRunner.RunAsync(agent.Hostname, "cmd /c echo OK", ct);
+                var transport = result.Transport == RemoteTransport.WinRm ? "WinRM" : "PsExec";
+                agentLog(result.ExitCode == 0
+                    ? $"    ✔ Remote execution OK via {transport}."
+                    : $"    ⚠ Remote execution via {transport} returned exit code {result.ExitCode}.");
             }
             catch (Exception ex)
             {
-                agentLog($"    ✘ PsExec failed: {ex.Message}");
+                agentLog($"    ✘ Remote execution failed: {ex.Message}");
             }
         }
 
@@ -280,28 +285,17 @@ public class DeployService
     private async Task ExecuteCommandAsync(RemoteTerminalCommandStep step, Agent agent, Action<string> log, CancellationToken ct)
     {
         var command = step.ResolvedCommand(agent, _buildConfiguration);
-        var exe = _appConfig.PsExecPath;
-        var args = $"\\\\{agent.Hostname} {command}";
         log($"│  │    Executing remote command: {command}");
 
-        var (exitCode, output) = await ProcessRunner.RunAsync(exe, args, ct);
-        if (!string.IsNullOrWhiteSpace(output))
-        {
-            foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-            {
-                if (IsPsExecBannerLine(line)) continue;
-                log($"│  │    {line}");
-            }
-        }
-        log($"│  │    Exit code: {exitCode}");
-    }
+        var result = await _remoteCommandRunner.RunAsync(agent.Hostname, command, ct);
+        log($"│  │    Transport: {(result.Transport == RemoteTransport.WinRm ? "WinRM" : "PsExec")}");
 
-    private static bool IsPsExecBannerLine(string line) =>
-        line.StartsWith("PsExec v", StringComparison.OrdinalIgnoreCase) ||
-        line.StartsWith("Copyright (C)", StringComparison.OrdinalIgnoreCase) ||
-        line.StartsWith("Sysinternals -", StringComparison.OrdinalIgnoreCase) ||
-        line.StartsWith("Starting PSEXESVC service on", StringComparison.OrdinalIgnoreCase) ||
-        line.StartsWith("Copying authentication key to", StringComparison.OrdinalIgnoreCase) ||
-        line.StartsWith("Connecting to", StringComparison.OrdinalIgnoreCase) ||
-        line.StartsWith("Connecting with PsExec service on", StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(result.Output))
+        {
+            foreach (var line in result.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+                log($"│  │    {line}");
+        }
+
+        log($"│  │    Exit code: {result.ExitCode}");
+    }
 }

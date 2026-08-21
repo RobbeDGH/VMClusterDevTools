@@ -7,6 +7,13 @@ namespace VMClusterDevTools.Models;
 public class AppConfig
 {
     public string PsExecPath { get; set; } = "psexec";
+
+    /// <summary>
+    /// Runs remote terminal commands over WinRM, falling back to PsExec per agent when WinRM
+    /// cannot be reached. Set to false to always use PsExec.
+    /// </summary>
+    public bool UseWinRm { get; set; } = true;
+
     public List<Cluster> Clusters { get; set; } = [];
     public List<DeployAction> Actions { get; set; } = [];
 
