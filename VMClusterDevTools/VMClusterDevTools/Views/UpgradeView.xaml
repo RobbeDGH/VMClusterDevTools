@@ -66,9 +66,14 @@
             <Grid Grid.Row="1" Margin="0,0,0,8">
                 <TextBlock x:Name="UpgradeStatus"
                            Foreground="{DynamicResource SubtextBrush}" FontSize="11"/>
-                <CheckBox x:Name="ShowStepsCheckBox" Content="Show steps"
-                          HorizontalAlignment="Right" Margin="0,0,100,0"
-                          VerticalAlignment="Center" Click="ShowStepsCheckBox_Click"/>
+                <StackPanel HorizontalAlignment="Right" Margin="0,0,100,0"
+                            Orientation="Horizontal">
+                    <CheckBox x:Name="ShowStepsCheckBox" Content="Show steps"
+                              Margin="0,0,16,0"
+                              Click="ShowStepsCheckBox_Click"/>
+                    <CheckBox x:Name="ShowStartupCheckBox" Content="Show startup"
+                              Click="ShowStartupCheckBox_Click"/>
+                </StackPanel>
                 <Button Content="Reset zoom" HorizontalAlignment="Right"
                         Padding="8,3" FontSize="11" Click="ResetZoom_Click"/>
             </Grid>

@@ -49,6 +49,7 @@ public partial class UpgradeView : UserControl
     private List<NodeTimeline>? _renderedTimelines;
     private double _zoom = 1;
     private bool _showSteps;
+    private bool _showStartup;
     private bool _isPanning;
     private Point _panStartPoint;
     private double _panStartHorizontalOffset;
@@ -246,7 +247,14 @@ public partial class UpgradeView : UserControl
         TimelineCanvas.Children.Clear();
         TimelineTextCanvas.Children.Clear();
         TimelineLabelsCanvas.Children.Clear();
-        var allPhases = timelines.SelectMany(timeline => timeline.Phases).ToList();
+        var visibleTimelines = timelines
+            .Select(timeline => new NodeTimeline(
+                timeline.NodeName,
+                _showStartup
+                    ? timeline.Phases
+                    : timeline.Phases.Where(phase => !IsStartupPhase(phase)).ToList()))
+            .ToList();
+        var allPhases = visibleTimelines.SelectMany(timeline => timeline.Phases).ToList();
         if (allPhases.Count == 0)
         {
             TimelineCanvas.Width = 600;
@@ -272,7 +280,7 @@ public partial class UpgradeView : UserControl
         var baseContentWidth = timelineWidth + TimelineRightPadding;
         var renderedContentWidth = baseContentWidth * _zoom;
         TimelineCanvas.Width = baseContentWidth;
-        var totalHeight = TimelineTop + timelines.Sum(GetTimelineRowHeight) + 20;
+        var totalHeight = TimelineTop + visibleTimelines.Sum(GetTimelineRowHeight) + 20;
         TimelineCanvas.Height = totalHeight;
         TimelineTextCanvas.Width = renderedContentWidth;
         TimelineTextCanvas.Height = totalHeight;
@@ -286,9 +294,9 @@ public partial class UpgradeView : UserControl
         AddTimeMarkers(start, end, scale);
 
         var rowTop = TimelineTop;
-        for (var i = 0; i < timelines.Count; i++)
+        for (var i = 0; i < visibleTimelines.Count; i++)
         {
-            var timeline = timelines[i];
+            var timeline = visibleTimelines[i];
             var y = rowTop;
             AddLabelText(timeline.NodeName, 12, y + 25, 13, FontWeights.SemiBold, "TextBrush");
             AddLabelText(FormatNodeDuration(timeline.Phases), 12, y + 44, 10, FontWeights.Normal, "SubtextBrush");
@@ -360,8 +368,11 @@ public partial class UpgradeView : UserControl
             rowTop += GetTimelineRowHeight(timeline);
         }
 
-        UpgradeStatus.Text = $"{timelines.Count} node(s), {allPhases.Count} phase(s).";
+        UpgradeStatus.Text = $"{visibleTimelines.Count} node(s), {allPhases.Count} phase(s).";
     }
+
+    private static bool IsStartupPhase(Phase phase) =>
+        phase.Name.Contains("Start DataMiner", StringComparison.OrdinalIgnoreCase);
 
     private double GetTimelineRowHeight(NodeTimeline timeline)
     {
@@ -665,6 +676,13 @@ public partial class UpgradeView : UserControl
     private void ShowStepsCheckBox_Click(object sender, RoutedEventArgs e)
     {
         _showSteps = ShowStepsCheckBox.IsChecked == true;
+        if (_renderedTimelines is not null)
+            RenderTimelines(_renderedTimelines);
+    }
+
+    private void ShowStartupCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        _showStartup = ShowStartupCheckBox.IsChecked == true;
         if (_renderedTimelines is not null)
             RenderTimelines(_renderedTimelines);
     }
