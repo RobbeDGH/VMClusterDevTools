@@ -869,54 +869,11 @@ public partial class LogsView : UserControl
 
     private string? ShowCustomLogFileDialog()
     {
-        var input = new TextBox
+        var dialog = new CustomLogFileWindow
         {
-            MinWidth = 460,
-            Text = @"C:\Skyline DataMiner\Logging\SLClusterVersionManager.txt",
-            Margin = new Thickness(0, 8, 0, 12),
-        };
-        input.SelectAll();
-
-        var dialog = new Window
-        {
-            Title = "Open custom logfile",
             Owner = Window.GetWindow(this),
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ResizeMode = ResizeMode.NoResize,
-            ShowInTaskbar = false,
-            Content = new Border
-            {
-                Padding = new Thickness(16),
-                Background = (Brush)FindResource("WindowBg"),
-                Child = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Text = "Enter the full path as it exists on each agent:",
-                            Foreground = (Brush)FindResource("TextBrush"),
-                        },
-                        input,
-                        new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            HorizontalAlignment = HorizontalAlignment.Right,
-                            Children =
-                            {
-                                new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) },
-                                new Button { Content = "Open", IsDefault = true, Padding = new Thickness(12, 5, 12, 5) },
-                            },
-                        },
-                    },
-                },
-            },
         };
-
-        var buttons = ((StackPanel)((StackPanel)((Border)dialog.Content).Child).Children[2]).Children;
-        ((Button)buttons[1]).Click += (_, _) => dialog.DialogResult = true;
-        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+        return dialog.ShowDialog() == true ? dialog.FilePath : null;
     }
 
     private bool TryGetCustomAgentRelativePath(string path, out string relativePath, out string error)

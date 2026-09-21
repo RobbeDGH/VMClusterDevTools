@@ -30,8 +30,16 @@
                               SelectionChanged="LogClusterSelector_SelectionChanged" MinWidth="160"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1">
-                    <TextBlock Text="Agent" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"
-                               Foreground="{DynamicResource SubtextBrush}"/>
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="Agent" FontSize="10" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource SubtextBrush}"/>
+                        <Button x:Name="BtnOpenCustomLogFile"
+                                Content="Open custom..."
+                                HorizontalAlignment="Right"
+                                Padding="8,3" FontSize="10"
+                                Click="BtnOpenCustomLogFile_Click"
+                                ToolTip="Open a custom logfile on all agents"/>
+                    </Grid>
                     <ItemsControl x:Name="LogAgentSelector">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -44,18 +52,8 @@
 
             <!-- Log file categories -->
             <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel x:Name="LogFilePanel" Grid.Column="0"/>
-                <Button x:Name="BtnOpenCustomLogFile" Grid.Column="1"
-                        Content="Open custom..."
-                        Padding="8,4" Margin="0,0,0,6"
-                        Click="BtnOpenCustomLogFile_Click"
-                        ToolTip="Open a custom logfile on all agents"/>
+                <StackPanel x:Name="LogFilePanel"/>
                 <Border x:Name="LogFilesLoadingOverlay"
-                        Grid.ColumnSpan="2"
                         Background="{DynamicResource WindowBg}"
                         Opacity="0.92"
                         Visibility="Collapsed">
