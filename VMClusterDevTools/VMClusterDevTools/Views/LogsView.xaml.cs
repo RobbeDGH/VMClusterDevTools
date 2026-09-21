@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -60,6 +61,8 @@ public partial class LogsView : UserControl
     private static readonly int[] s_defaultColumns = [0, 3, 4, 5, 6, 7];
 
     private AppConfig _appConfig = new();
+    private Cluster? _selectedCluster;
+    private Agent? _selectedLogAgent;
     private List<SLLogEntry>? _parsedSLEntries;
     private List<string>? _plainLogLines;
     private readonly HashSet<string> _activeFilters = new(StringComparer.OrdinalIgnoreCase);
@@ -67,6 +70,7 @@ public partial class LogsView : UserControl
     private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private string _currentLogFileName = "";
     private string _currentLogFilePath = "";
+    private string _currentLogFileAgentRelativePath = "";
     private int _logFileLoadVersion;
     private int _previewLoadVersion;
     public event Action<Cluster?>? ClusterChanged;
@@ -80,9 +84,10 @@ public partial class LogsView : UserControl
     public void Activate(AppConfig config, Cluster? selectedCluster)
     {
         _appConfig = config;
+        _selectedCluster = selectedCluster ?? _appConfig.Clusters.FirstOrDefault();
         LogClusterSelector.ItemsSource = _appConfig.Clusters;
 
-        var toSelect = selectedCluster ?? _appConfig.Clusters.FirstOrDefault();
+        var toSelect = _selectedCluster;
         if (toSelect is not null)
         {
             LogClusterSelector.SelectedItem = null;
@@ -90,6 +95,8 @@ public partial class LogsView : UserControl
         }
         else
         {
+            _selectedCluster = null;
+            _selectedLogAgent = null;
             LogClusterSelector.SelectedItem = null;
             LogAgentSelector.Items.Clear();
             _ = PopulateLogFilesAsync(null);
@@ -100,12 +107,16 @@ public partial class LogsView : UserControl
     {
         if (LogClusterSelector.SelectedItem is Cluster cluster)
         {
+            _selectedCluster = cluster;
             ClusterChanged?.Invoke(cluster);
             PopulateLogAgentButtons(cluster.Agents);
             if (cluster.Agents.Count > 0)
                 SelectLogAgent(cluster.Agents[0]);
             else
+            {
+                _selectedLogAgent = null;
                 _ = PopulateLogFilesAsync(null);
+            }
         }
     }
 
@@ -127,6 +138,7 @@ public partial class LogsView : UserControl
 
     private void SelectLogAgent(Agent agent)
     {
+        _selectedLogAgent = agent;
         foreach (var item in LogAgentSelector.Items)
         {
             if (item is ToggleButton tb)
@@ -147,7 +159,8 @@ public partial class LogsView : UserControl
                 tb.IsChecked = false;
         }
 
-        _ = PopulateLogFilesAsync(clicked.Tag as Agent);
+        _selectedLogAgent = clicked.Tag as Agent;
+        _ = PopulateLogFilesAsync(_selectedLogAgent);
     }
 
     private async Task PopulateLogFilesAsync(Agent? agent)
@@ -388,6 +401,9 @@ public partial class LogsView : UserControl
             LogPreviewTitle.Text = Path.GetFileName(path);
             _currentLogFileName = Path.GetFileName(path);
             _currentLogFilePath = path;
+            _currentLogFileAgentRelativePath = _selectedLogAgent is null
+                ? ""
+                : GetAgentRelativePath(path, _selectedLogAgent.Hostname) ?? "";
             BtnOpenExternally.ToolTip = $"Open {_currentLogFileName} in the default program";
             LogPreviewBorder.Visibility = Visibility.Visible;
             LogSearchBox.Visibility = Visibility.Visible;
@@ -748,6 +764,199 @@ public partial class LogsView : UserControl
         }
     }
 
+    private async void BtnOpenOnAllAgents_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_currentLogFileAgentRelativePath))
+        {
+            MessageBox.Show("The selected logfile cannot be mapped to the other agents.",
+                "Open on all agents", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        await OpenLogFileOnAllAgentsAsync(_currentLogFileAgentRelativePath, _currentLogFileName);
+    }
+
+    private async void BtnOpenCustomLogFile_Click(object sender, RoutedEventArgs e)
+    {
+        var path = ShowCustomLogFileDialog();
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        if (!TryGetCustomAgentRelativePath(path, out var relativePath, out var error))
+        {
+            MessageBox.Show(error, "Open custom logfile", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        await OpenLogFileOnAllAgentsAsync(relativePath, Path.GetFileName(path));
+    }
+
+    private async Task OpenLogFileOnAllAgentsAsync(string agentRelativePath, string fileName)
+    {
+        var cluster = _selectedCluster ?? LogClusterSelector.SelectedItem as Cluster;
+        if (cluster is null || cluster.Agents.Count == 0)
+        {
+            MessageBox.Show("Select a cluster with at least one agent first.",
+                "Open logfile", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var checks = await Task.WhenAll(cluster.Agents.Select(agent =>
+            CheckLogFileTargetAsync(agent, agentRelativePath)));
+        var failures = checks.Where(result => !result.Success).ToList();
+        if (failures.Count > 0)
+        {
+            var details = string.Join(Environment.NewLine,
+                failures.Select(result => $"• {result.Agent}: {result.Error}"));
+            MessageBox.Show($"No files were opened because the preflight failed:{Environment.NewLine}{details}",
+                "Open logfile", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var openFailures = new List<string>();
+        foreach (var check in checks)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(check.Path) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                openFailures.Add($"{check.Agent}: {ex.Message}");
+            }
+        }
+
+        if (openFailures.Count > 0)
+        {
+            var details = string.Join(Environment.NewLine, openFailures.Select(failure => $"• {failure}"));
+            MessageBox.Show($"Some copies of '{fileName}' could not be opened:{Environment.NewLine}{details}",
+                "Open logfile", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static async Task<LogFileTargetCheck> CheckLogFileTargetAsync(Agent agent, string agentRelativePath)
+    {
+        var path = BuildAgentPath(agent.Hostname, agentRelativePath);
+        using var ping = new Ping();
+        try
+        {
+            var reply = await ping.SendPingAsync(agent.Hostname, 1000);
+            if (reply.Status != IPStatus.Success)
+                return new LogFileTargetCheck(agent.Hostname, path, false, $"agent unreachable ({reply.Status})");
+        }
+        catch (PingException ex)
+        {
+            return new LogFileTargetCheck(agent.Hostname, path, false,
+                $"agent unreachable ({ex.InnerException?.Message ?? ex.Message})");
+        }
+
+        try
+        {
+            if (!File.Exists(path))
+                return new LogFileTargetCheck(agent.Hostname, path, false, "file not found");
+        }
+        catch (IOException ex)
+        {
+            return new LogFileTargetCheck(agent.Hostname, path, false, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return new LogFileTargetCheck(agent.Hostname, path, false, ex.Message);
+        }
+
+        return new LogFileTargetCheck(agent.Hostname, path, true, "");
+    }
+
+    private string? ShowCustomLogFileDialog()
+    {
+        var input = new TextBox
+        {
+            MinWidth = 460,
+            Text = @"C:\Skyline DataMiner\Logging\SLClusterVersionManager.txt",
+            Margin = new Thickness(0, 8, 0, 12),
+        };
+        input.SelectAll();
+
+        var dialog = new Window
+        {
+            Title = "Open custom logfile",
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Content = new Border
+            {
+                Padding = new Thickness(16),
+                Background = (Brush)FindResource("WindowBg"),
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = "Enter the full path as it exists on each agent:",
+                            Foreground = (Brush)FindResource("TextBrush"),
+                        },
+                        input,
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            Children =
+                            {
+                                new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) },
+                                new Button { Content = "Open", IsDefault = true, Padding = new Thickness(12, 5, 12, 5) },
+                            },
+                        },
+                    },
+                },
+            },
+        };
+
+        var buttons = ((StackPanel)((StackPanel)((Border)dialog.Content).Child).Children[2]).Children;
+        ((Button)buttons[1]).Click += (_, _) => dialog.DialogResult = true;
+        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+    }
+
+    private bool TryGetCustomAgentRelativePath(string path, out string relativePath, out string error)
+    {
+        relativePath = "";
+        error = "";
+        try
+        {
+            var pastedPath = path.Trim().Trim('"').Trim();
+            var fullPath = Path.GetFullPath(pastedPath);
+            var root = Path.GetPathRoot(fullPath);
+            if (string.IsNullOrEmpty(root) || !Path.IsPathFullyQualified(fullPath) || !Path.IsPathRooted(fullPath))
+            {
+                error = "Enter a fully qualified Windows path, for example C:\\Skyline DataMiner\\Logging\\Custom.txt.";
+                return false;
+            }
+
+            relativePath = $"{root.TrimEnd('\\').Replace(':', '$')}\\{fullPath[root.Length..].TrimStart('\\')}";
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            error = "The logfile path is not valid.";
+            return false;
+        }
+    }
+
+    private static string BuildAgentPath(string hostname, string agentRelativePath) =>
+        $@"\\{hostname}\{agentRelativePath}";
+
+    private static string? GetAgentRelativePath(string path, string hostname)
+    {
+        var prefix = $@"\\{hostname}\";
+        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? path[prefix.Length..]
+            : null;
+    }
+
+    private sealed record LogFileTargetCheck(string Agent, string Path, bool Success, string Error);
+
     private void LogPreviewClose_Click(object sender, RoutedEventArgs e)
     {
         _searchDebounceTimer.Stop();
@@ -762,6 +971,7 @@ public partial class LogsView : UserControl
         _parsedSLEntries = null;
         _plainLogLines = null;
         _currentLogFilePath = "";
+        _currentLogFileAgentRelativePath = "";
         _activeFilters.Clear();
         _visibleColumns.Clear();
     }
