@@ -93,8 +93,8 @@ public class RemoteCommandRunner
     /// <remarks>
     /// The agent side starts the command through ProcessStartInfo rather than PowerShell's native
     /// command invocation, because the latter re-quotes the command line and corrupts commands that
-    /// contain spaces or quoted paths. Passing the command verbatim as cmd.exe arguments keeps the
-    /// same semantics the PsExec path has.
+    /// contain spaces or quoted paths. The extra quote pair around the command is required by
+    /// cmd.exe when the command starts with a quoted executable path.
     /// </remarks>
     private static string BuildWinRmScript(string hostname, string command) =>
         $$"""
@@ -106,7 +106,7 @@ public class RemoteCommandRunner
                 $ErrorActionPreference = 'Continue'
                 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
                 $startInfo.FileName = $env:ComSpec
-                $startInfo.Arguments = '/c ' + $remoteCommand
+                $startInfo.Arguments = '/d /s /c "' + $remoteCommand + '"'
                 $startInfo.RedirectStandardOutput = $true
                 $startInfo.RedirectStandardError = $true
                 $startInfo.UseShellExecute = $false
