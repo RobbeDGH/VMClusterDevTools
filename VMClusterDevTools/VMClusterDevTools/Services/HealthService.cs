@@ -23,6 +23,8 @@ public record ApiGatewayHealthStatus(bool Healthy, string? Detail);
 /// </summary>
 public class HealthService
 {
+    private readonly RemoteCommandRunner _remoteCommandRunner;
+
     private static readonly Regex CrashDumpRegex = new(
         @"^(?<process>.+?)#(?<pid>\d+)_(?<y>\d{4})_(?<mo>\d{2})_(?<d>\d{2}) (?<h>\d{2})_(?<mi>\d{2})_(?<s>\d{2})(\.high)?\.zip$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -31,6 +33,11 @@ public class HealthService
     private static readonly Regex WerDumpRegex = new(
         @"^(?<process>.+?)\.exe\.(?<pid>\d+)\.dmp$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public HealthService(AppConfig appConfig)
+    {
+        _remoteCommandRunner = new RemoteCommandRunner(appConfig.PsExecPath, appConfig.UseWinRm);
+    }
 
     public async Task<ProcessHealthStatus> CheckTargetAsync(string hostname, HealthCheckTarget target, CancellationToken ct)
     {
@@ -48,34 +55,35 @@ public class HealthService
         }
     }
 
-    private static async Task<bool?> CheckProcessRunningAsync(string hostname, string imageName, CancellationToken ct)
+    private async Task<bool?> CheckProcessRunningAsync(string hostname, string imageName, CancellationToken ct)
     {
-        var (exitCode, output) = await ProcessRunner.RunAsync(
-            "tasklist.exe",
-            ["/S", hostname, "/FI", $"IMAGENAME eq {imageName}", "/NH", "/FO", "CSV"],
+        var result = await _remoteCommandRunner.RunAsync(
+            hostname,
+            $"tasklist.exe /FI \"IMAGENAME eq {imageName}\" /NH /FO CSV",
             ct);
+        var output = result.Output;
 
         if (output.Contains("No tasks are running", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        if (exitCode == 0 && output.Contains(imageName, StringComparison.OrdinalIgnoreCase))
+        if (result.ExitCode == 0 && output.Contains(imageName, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        // Unreachable host / RPC error / access denied etc.
-        if (exitCode != 0)
+        if (result.ExitCode != 0)
             throw new InvalidOperationException(FirstLine(output));
 
         return false;
     }
 
-    private static async Task<bool?> CheckServiceRunningAsync(string hostname, string serviceName, CancellationToken ct)
+    private async Task<bool?> CheckServiceRunningAsync(string hostname, string serviceName, CancellationToken ct)
     {
-        var (exitCode, output) = await ProcessRunner.RunAsync(
-            "sc.exe",
-            [$@"\\{hostname}", "query", serviceName],
+        var result = await _remoteCommandRunner.RunAsync(
+            hostname,
+            $"sc.exe query \"{serviceName}\"",
             ct);
+        var output = result.Output;
 
-        if (exitCode != 0 || output.Contains("FAILED", StringComparison.OrdinalIgnoreCase))
+        if (result.ExitCode != 0 || output.Contains("FAILED", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(FirstLine(output));
 
         return output.Contains("RUNNING", StringComparison.OrdinalIgnoreCase);

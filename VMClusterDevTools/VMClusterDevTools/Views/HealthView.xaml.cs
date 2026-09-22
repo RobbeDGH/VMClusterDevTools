@@ -20,7 +20,7 @@ public partial class HealthView : UserControl
 
     private static readonly TimeSpan CrashDumpWindow = TimeSpan.FromHours(1);
 
-    private readonly HealthService _healthService = new();
+    private HealthService _healthService = new(new AppConfig());
     private AppConfig _appConfig = new();
     public event Action<Cluster?>? ClusterChanged;
     private CancellationTokenSource? _cts;
@@ -33,6 +33,7 @@ public partial class HealthView : UserControl
     public void Activate(AppConfig config, Cluster? selectedCluster)
     {
         _appConfig = config;
+        _healthService = new HealthService(config);
         HealthClusterSelector.ItemsSource = _appConfig.Clusters;
 
         var toSelect = selectedCluster ?? _appConfig.Clusters.FirstOrDefault();
