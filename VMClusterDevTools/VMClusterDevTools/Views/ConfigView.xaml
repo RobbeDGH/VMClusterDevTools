@@ -96,23 +96,23 @@
                     </Style>
                 </DataGrid.Resources>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Agent" Binding="{Binding AgentName}" Width="150"
+                    <DataGridTextColumn Header="Agent" Binding="{Binding AgentName}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="DataMiner ID" Binding="{Binding DataMinerId}" Width="130"
+                    <DataGridTextColumn Header="DataMiner ID" Binding="{Binding DataMinerId}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Node ID" Binding="{Binding NodeId}" Width="220"
+                    <DataGridTextColumn Header="Node ID" Binding="{Binding NodeId}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="IP" Binding="{Binding IpAddresses}" Width="180"
+                    <DataGridTextColumn Header="IP" Binding="{Binding IpAddresses}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
-                    <DataGridTextColumn Header="Database" Binding="{Binding DatabaseType}" Width="150"
+                    <DataGridTextColumn Header="Database" Binding="{Binding DatabaseType}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Swarming" Binding="{Binding SwarmingEnabled}" Width="110"
+                    <DataGridTextColumn Header="Swarming" Binding="{Binding SwarmingEnabled}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Failover" Binding="{Binding Failover}" Width="120"
+                    <DataGridTextColumn Header="Failover" Binding="{Binding Failover}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Softlaunch" Binding="{Binding Softlaunch}" Width="240"
+                    <DataGridTextColumn Header="Softlaunch" Binding="{Binding Softlaunch}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
-                    <DataGridTemplateColumn Header="Status" Width="220">
+                    <DataGridTemplateColumn Header="Status" Width="*">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Status}"
