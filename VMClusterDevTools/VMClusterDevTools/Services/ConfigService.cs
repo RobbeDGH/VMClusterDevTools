@@ -9,6 +9,7 @@ public record AgentConfigInfo(
     string? NodeId,
     bool? SwarmingEnabled,
     string? DatabaseType,
+    string? Softlaunch,
     string? Error);
 
 public sealed class ConfigService
@@ -17,6 +18,7 @@ public sealed class ConfigService
     private const string NodeIdPath = @"C:\ProgramData\Skyline Communications\DxMs Shared\Data\NodeId.txt";
     private const string SwarmingConfigPath = @"C:\Skyline DataMiner\Swarming.xml";
     private const string DatabaseConfigPath = @"C:\Skyline DataMiner\DB.xml";
+    private const string SoftlaunchConfigPath = @"C:\Skyline DataMiner\SoftLaunchOptions.xml";
 
     private readonly RemoteCommandRunner _remoteCommandRunner;
 
@@ -43,6 +45,7 @@ public sealed class ConfigService
             values.TryGetValue("NodeId", out var nodeId);
             values.TryGetValue("SwarmingEnabled", out var swarmingValue);
             values.TryGetValue("DatabaseType", out var databaseType);
+            values.TryGetValue("Softlaunch", out var softlaunch);
             values.TryGetValue("Errors", out var errors);
 
             bool? swarmingEnabled = null;
@@ -54,14 +57,22 @@ public sealed class ConfigService
                     swarmingEnabled = parsedSwarmingEnabled;
             }
 
-            if (dataMinerId is null && nodeId is null && swarmingEnabled is null && databaseType is null && errors is null)
+            if (dataMinerId is null && nodeId is null && swarmingEnabled is null && databaseType is null &&
+                softlaunch is null && errors is null)
                 errors = "The remote command returned no configuration values.";
 
-            return new AgentConfigInfo(hostname, dataMinerId, nodeId, swarmingEnabled, databaseType, errors);
+            return new AgentConfigInfo(
+                hostname,
+                dataMinerId,
+                nodeId,
+                swarmingEnabled,
+                databaseType,
+                string.IsNullOrWhiteSpace(softlaunch) ? null : softlaunch.Replace('|', '\n'),
+                errors);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new AgentConfigInfo(hostname, null, null, null, null, ex.Message);
+            return new AgentConfigInfo(hostname, null, null, null, null, null, ex.Message);
         }
     }
 
@@ -96,6 +107,19 @@ public sealed class ConfigService
                 Write-Output ("DatabaseType`t" + $databaseXml.SelectSingleNode("/*[local-name()='DataBases']/*[local-name()='DataBase'][@active='true'][1]/@type").Value)
             } catch {
                 $errors.Add("Database: " + $_.Exception.Message)
+            }
+            try {
+                $softlaunchXml = [xml](Get-Content -Raw -LiteralPath '{{SoftlaunchConfigPath}}')
+                $softlaunchEntries = @($softlaunchXml.SelectNodes("/*[local-name()='SLNet']/*") |
+                    Where-Object { $_.InnerText -eq 'true' } |
+                    ForEach-Object { $_.LocalName })
+                Write-Output ("Softlaunch`t" + ($softlaunchEntries -join '|'))
+            } catch {
+                if ($_.Exception -isnot [System.IO.FileNotFoundException] -and $_.Exception.Message -notlike "*Cannot find path*") {
+                    $errors.Add("Softlaunch: " + $_.Exception.Message)
+                } else {
+                    Write-Output "Softlaunch`t"
+                }
             }
             if ($errors.Count -gt 0) {
                 Write-Output ("Errors`t" + ($errors -join " | "))

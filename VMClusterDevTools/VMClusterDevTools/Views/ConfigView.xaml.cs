@@ -70,6 +70,7 @@ public partial class ConfigView : UserControl
             "Node ID" => row?.NodeId,
             "Swarming" => row?.SwarmingEnabled,
             "Database" => row?.DatabaseType,
+            "Softlaunch" => row?.Softlaunch,
             "Status" => row?.Status,
             _ => null,
         };
@@ -142,6 +143,7 @@ public partial class ConfigView : UserControl
                 row.NodeId = info.NodeId ?? "Unavailable";
                 row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
                 row.DatabaseType = info.DatabaseType ?? "Unavailable";
+                row.Softlaunch = info.Softlaunch ?? "Unavailable";
                 row.Status = info.Error;
                 return;
             }
@@ -150,6 +152,7 @@ public partial class ConfigView : UserControl
             row.NodeId = info.NodeId ?? "Unavailable";
             row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
             row.DatabaseType = info.DatabaseType ?? "Unavailable";
+            row.Softlaunch = info.Softlaunch ?? "";
             row.Status = "Loaded";
         });
     }
@@ -187,6 +190,7 @@ public partial class ConfigView : UserControl
         public string NodeId { get => _nodeId; set => Set(ref _nodeId, value); }
         public string SwarmingEnabled { get => _swarmingEnabled; set => Set(ref _swarmingEnabled, value); }
         public string DatabaseType { get => _databaseType; set => Set(ref _databaseType, value); }
+        public string Softlaunch { get => _softlaunch; set => Set(ref _softlaunch, value); }
         public string Status { get => _status; set => Set(ref _status, value); }
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -195,6 +199,7 @@ public partial class ConfigView : UserControl
         private string _nodeId = "Loading...";
         private string _swarmingEnabled = "Loading...";
         private string _databaseType = "Loading...";
+        private string _softlaunch = "Loading...";
         private string _status = "Loading...";
 
         private void Set(ref string field, string value, [CallerMemberName] string? propertyName = null)

@@ -24,27 +24,32 @@
                 </StackPanel>
             </Grid>
 
-            <DataGrid x:Name="ConfigTable"
-                      Grid.Row="1"
-                      AutoGenerateColumns="False"
-                      CanUserAddRows="False"
-                      CanUserDeleteRows="False"
-                      CanUserReorderColumns="True"
-                      CanUserResizeColumns="True"
-                      CanUserSortColumns="False"
-                      IsReadOnly="True"
-                      HeadersVisibility="Column"
-                      GridLinesVisibility="Horizontal"
-                      HorizontalScrollBarVisibility="Auto"
-                      VerticalScrollBarVisibility="Auto"
-                      SelectionUnit="Cell"
-                      SelectionMode="Single"
-                      Background="{DynamicResource SurfaceBrush}"
-                      BorderBrush="{DynamicResource Surface2Brush}"
-                      Foreground="{DynamicResource TextBrush}"
-                      RowBackground="{DynamicResource SurfaceBrush}"
-                      AlternatingRowBackground="{DynamicResource SurfaceBrush}"
-                      PreviewMouseLeftButtonUp="ConfigTable_PreviewMouseLeftButtonUp">
+            <Border Grid.Row="1"
+                    CornerRadius="6"
+                    ClipToBounds="True"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource Surface2Brush}"
+                    BorderThickness="1">
+                <DataGrid x:Name="ConfigTable"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          CanUserReorderColumns="True"
+                          CanUserResizeColumns="True"
+                          CanUserSortColumns="False"
+                          IsReadOnly="True"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto"
+                          SelectionUnit="Cell"
+                          SelectionMode="Single"
+                          Background="{DynamicResource SurfaceBrush}"
+                          BorderThickness="0"
+                          Foreground="{DynamicResource TextBrush}"
+                          RowBackground="{DynamicResource SurfaceBrush}"
+                          AlternatingRowBackground="{DynamicResource SurfaceBrush}"
+                          PreviewMouseLeftButtonUp="ConfigTable_PreviewMouseLeftButtonUp">
                 <DataGrid.Resources>
                     <Style TargetType="{x:Type DataGridColumnHeader}">
                         <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
@@ -67,6 +72,11 @@
                     <Style x:Key="ConfigTableTextStyle" TargetType="{x:Type TextBlock}">
                         <Setter Property="VerticalAlignment" Value="Center"/>
                         <Setter Property="Padding" Value="6,0"/>
+                    </Style>
+                    <Style x:Key="ConfigTableMultilineTextStyle" TargetType="{x:Type TextBlock}">
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                        <Setter Property="Padding" Value="6,0"/>
+                        <Setter Property="TextWrapping" Value="Wrap"/>
                     </Style>
                     <Style TargetType="{x:Type DataGridRow}">
                         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
@@ -96,6 +106,8 @@
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
                     <DataGridTextColumn Header="Database" Binding="{Binding DatabaseType}" Width="150"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
+                    <DataGridTextColumn Header="Softlaunch" Binding="{Binding Softlaunch}" Width="240"
+                                        ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
                     <DataGridTemplateColumn Header="Status" Width="220">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -109,8 +121,9 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
 
             <Border x:Name="CopyToast"
                     Grid.RowSpan="2"
