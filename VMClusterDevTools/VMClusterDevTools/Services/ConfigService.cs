@@ -3,12 +3,20 @@ using VMClusterDevTools.Models;
 
 namespace VMClusterDevTools.Services;
 
-public record AgentConfigInfo(string AgentName, string? DataMinerId, string? NodeId, string? Error);
+public record AgentConfigInfo(
+    string AgentName,
+    string? DataMinerId,
+    string? NodeId,
+    bool? SwarmingEnabled,
+    string? DatabaseType,
+    string? Error);
 
 public sealed class ConfigService
 {
     private const string DataMinerConfigPath = @"C:\Skyline DataMiner\DataMiner.xml";
     private const string NodeIdPath = @"C:\ProgramData\Skyline Communications\DxMs Shared\Data\NodeId.txt";
+    private const string SwarmingConfigPath = @"C:\Skyline DataMiner\Swarming.xml";
+    private const string DatabaseConfigPath = @"C:\Skyline DataMiner\DB.xml";
 
     private readonly RemoteCommandRunner _remoteCommandRunner;
 
@@ -22,8 +30,8 @@ public sealed class ConfigService
         try
         {
             var result = await _remoteCommandRunner.RunAsync(hostname, BuildCommand(), ct);
-            if (result.ExitCode != 0)
-                throw new InvalidOperationException(FirstLine(result.Output));
+            if (result.ExitCode != 0 && string.IsNullOrWhiteSpace(result.Output))
+                throw new InvalidOperationException("The remote command failed.");
 
             var values = result.Output
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
@@ -31,15 +39,29 @@ public sealed class ConfigService
                 .Where(parts => parts.Length == 2)
                 .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.OrdinalIgnoreCase);
 
-            if (!values.TryGetValue("Dmaid", out var dataMinerId) ||
-                !values.TryGetValue("NodeId", out var nodeId))
-                throw new InvalidOperationException("The remote command returned an unexpected response.");
+            values.TryGetValue("Dmaid", out var dataMinerId);
+            values.TryGetValue("NodeId", out var nodeId);
+            values.TryGetValue("SwarmingEnabled", out var swarmingValue);
+            values.TryGetValue("DatabaseType", out var databaseType);
+            values.TryGetValue("Errors", out var errors);
 
-            return new AgentConfigInfo(hostname, dataMinerId, nodeId, null);
+            bool? swarmingEnabled = null;
+            if (swarmingValue is not null)
+            {
+                if (!bool.TryParse(swarmingValue, out var parsedSwarmingEnabled))
+                    errors = AddError(errors, "Swarming: invalid enabled value");
+                else
+                    swarmingEnabled = parsedSwarmingEnabled;
+            }
+
+            if (dataMinerId is null && nodeId is null && swarmingEnabled is null && databaseType is null && errors is null)
+                errors = "The remote command returned no configuration values.";
+
+            return new AgentConfigInfo(hostname, dataMinerId, nodeId, swarmingEnabled, databaseType, errors);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new AgentConfigInfo(hostname, null, null, ex.Message);
+            return new AgentConfigInfo(hostname, null, null, null, null, ex.Message);
         }
     }
 
@@ -47,18 +69,45 @@ public sealed class ConfigService
     {
         const string script = $$"""
             $ErrorActionPreference = 'Stop'
-            $xml = [xml](Get-Content -Raw -LiteralPath '{{DataMinerConfigPath}}')
-            $dataMinerId = $xml.SelectSingleNode("/*[local-name()='DataMiner']/@id").Value
-            $nodeId = (Get-Content -Raw -LiteralPath '{{NodeIdPath}}').Trim()
-            Write-Output ("Dmaid`t" + $dataMinerId)
-            Write-Output ("NodeId`t" + $nodeId)
+            $errors = [System.Collections.Generic.List[string]]::new()
+            try {
+                $xml = [xml](Get-Content -Raw -LiteralPath '{{DataMinerConfigPath}}')
+                Write-Output ("Dmaid`t" + $xml.SelectSingleNode("/*[local-name()='DataMiner']/@id").Value)
+            } catch {
+                $errors.Add("DataMiner ID: " + $_.Exception.Message)
+            }
+            try {
+                Write-Output ("NodeId`t" + (Get-Content -Raw -LiteralPath '{{NodeIdPath}}').Trim())
+            } catch {
+                $errors.Add("Node ID: " + $_.Exception.Message)
+            }
+            try {
+                $swarmingXml = [xml](Get-Content -Raw -LiteralPath '{{SwarmingConfigPath}}')
+                Write-Output ("SwarmingEnabled`t" + $swarmingXml.SelectSingleNode("/*[local-name()='Swarming']/@enabled").Value)
+            } catch {
+                if ($_.Exception -is [System.IO.FileNotFoundException] -or $_.Exception.Message -like "*Cannot find path*") {
+                    Write-Output "SwarmingEnabled`tFalse"
+                } else {
+                    $errors.Add("Swarming: " + $_.Exception.Message)
+                }
+            }
+            try {
+                $databaseXml = [xml](Get-Content -Raw -LiteralPath '{{DatabaseConfigPath}}')
+                Write-Output ("DatabaseType`t" + $databaseXml.SelectSingleNode("/*[local-name()='DataBases']/*[local-name()='DataBase'][@active='true'][1]/@type").Value)
+            } catch {
+                $errors.Add("Database: " + $_.Exception.Message)
+            }
+            if ($errors.Count -gt 0) {
+                Write-Output ("Errors`t" + ($errors -join " | "))
+                exit 1
+            }
             """;
 
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         return $"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}";
     }
 
-    private static string FirstLine(string output) =>
-        output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-        ?? "The remote command failed.";
+    private static string AddError(string? existing, string message) =>
+        string.IsNullOrWhiteSpace(existing) ? message : $"{existing} | {message}";
+
 }

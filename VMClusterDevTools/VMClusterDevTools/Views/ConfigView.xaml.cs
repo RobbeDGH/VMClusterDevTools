@@ -1,5 +1,11 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 
@@ -10,12 +16,17 @@ public partial class ConfigView : UserControl
     private AppConfig _appConfig = new();
     private ConfigService _configService = new(new AppConfig());
     private CancellationTokenSource? _cts;
+    private readonly ObservableCollection<AgentConfigRow> _configRows = [];
+    private readonly DispatcherTimer _copyToastTimer;
 
     public event Action<Cluster?>? ClusterChanged;
 
     public ConfigView()
     {
         InitializeComponent();
+        ConfigTable.ItemsSource = _configRows;
+        _copyToastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _copyToastTimer.Tick += CopyToastTimer_Tick;
     }
 
     public void Activate(AppConfig config, Cluster? selectedCluster)
@@ -28,7 +39,7 @@ public partial class ConfigView : UserControl
         ConfigClusterSelector.SelectedItem = null;
         ConfigClusterSelector.SelectedItem = toSelect;
         if (toSelect is null)
-            ConfigCardsPanel.Items.Clear();
+            _configRows.Clear();
     }
 
     private void ConfigClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -46,26 +57,78 @@ public partial class ConfigView : UserControl
             StartRefresh(cluster);
     }
 
+    private void ConfigTable_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (FindVisualParent<DataGridCell>(e.OriginalSource as DependencyObject) is not { } cell)
+            return;
+
+        var row = cell.DataContext as AgentConfigRow;
+        var text = cell.Column?.Header?.ToString() switch
+        {
+            "Agent" => row?.AgentName,
+            "DataMiner ID" => row?.DataMinerId,
+            "Node ID" => row?.NodeId,
+            "Swarming" => row?.SwarmingEnabled,
+            "Database" => row?.DatabaseType,
+            "Status" => row?.Status,
+            _ => null,
+        };
+
+        if (!string.IsNullOrEmpty(text))
+        {
+            Clipboard.SetText(text);
+            ShowCopyToast();
+        }
+    }
+
+    private void ShowCopyToast()
+    {
+        _copyToastTimer.Stop();
+        CopyToast.Visibility = Visibility.Visible;
+        _copyToastTimer.Start();
+    }
+
+    private void CopyToastTimer_Tick(object? sender, EventArgs e)
+    {
+        _copyToastTimer.Stop();
+        CopyToast.Visibility = Visibility.Collapsed;
+    }
+
+    private void ConfigStatus_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 &&
+            sender is TextBlock { DataContext: AgentConfigRow row } &&
+            row.Status is not ("Loaded" or "Loading..."))
+        {
+            MessageBox.Show(
+                row.Status,
+                $"Configuration error: {row.AgentName}",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            e.Handled = true;
+        }
+    }
+
     private void StartRefresh(Cluster cluster)
     {
         _cts?.Cancel();
         var cts = new CancellationTokenSource();
         _cts = cts;
-        ConfigCardsPanel.Items.Clear();
+        _configRows.Clear();
 
-        var cards = new List<(Agent Agent, AgentConfigCard Card)>();
+        var rows = new List<(Agent Agent, AgentConfigRow Row)>();
         foreach (var agent in cluster.Agents)
         {
-            var card = BuildAgentCard(agent);
-            ConfigCardsPanel.Items.Add(card.Root);
-            cards.Add((agent, card));
+            var row = new AgentConfigRow(agent.Hostname);
+            _configRows.Add(row);
+            rows.Add((agent, row));
         }
 
-        foreach (var (agent, card) in cards)
-            _ = Task.Run(() => RefreshAgentAsync(agent, card, cts.Token), cts.Token);
+        foreach (var (agent, row) in rows)
+            _ = Task.Run(() => RefreshAgentAsync(agent, row, cts.Token), cts.Token);
     }
 
-    private async Task RefreshAgentAsync(Agent agent, AgentConfigCard card, CancellationToken ct)
+    private async Task RefreshAgentAsync(Agent agent, AgentConfigRow row, CancellationToken ct)
     {
         var info = await _configService.GetAgentConfigAsync(agent.Hostname, ct);
         if (ct.IsCancellationRequested)
@@ -75,69 +138,20 @@ public partial class ConfigView : UserControl
         {
             if (info.Error is not null)
             {
-                card.DataMinerId.Text = "Unavailable";
-                card.NodeId.Text = "Unavailable";
-                card.Status.Text = info.Error;
-                card.Status.SetResourceReference(TextBlock.ForegroundProperty, "RedBrush");
+                row.DataMinerId = info.DataMinerId ?? "Unavailable";
+                row.NodeId = info.NodeId ?? "Unavailable";
+                row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
+                row.DatabaseType = info.DatabaseType ?? "Unavailable";
+                row.Status = info.Error;
                 return;
             }
 
-            card.DataMinerId.Text = info.DataMinerId ?? "Unavailable";
-            card.NodeId.Text = info.NodeId ?? "Unavailable";
-            card.Status.Text = "Loaded";
-            card.Status.SetResourceReference(TextBlock.ForegroundProperty, "GreenBrush");
+            row.DataMinerId = info.DataMinerId ?? "Unavailable";
+            row.NodeId = info.NodeId ?? "Unavailable";
+            row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
+            row.DatabaseType = info.DatabaseType ?? "Unavailable";
+            row.Status = "Loaded";
         });
-    }
-
-    private AgentConfigCard BuildAgentCard(Agent agent)
-    {
-        var name = ValueText(agent.Hostname);
-        var dataMinerId = ValueText("Loading...");
-        var nodeId = ValueText("Loading...");
-        var status = ValueText("Loading...", "SubtextBrush");
-
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
-        row.Children.Add(name);
-        Grid.SetColumn(dataMinerId, 1);
-        row.Children.Add(dataMinerId);
-        Grid.SetColumn(nodeId, 2);
-        row.Children.Add(nodeId);
-        Grid.SetColumn(status, 3);
-        row.Children.Add(status);
-
-        var root = new Border
-        {
-            Padding = new Thickness(10, 7, 10, 7),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = row,
-        };
-        root.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
-        root.SetResourceReference(Border.BorderBrushProperty, "Surface2Brush");
-
-        return new AgentConfigCard
-        {
-            Root = root,
-            DataMinerId = dataMinerId,
-            NodeId = nodeId,
-            Status = status,
-        };
-    }
-
-    private TextBlock ValueText(string text, string? brush = "TextBrush")
-    {
-        var textBlock = new TextBlock
-        {
-            Text = text,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-        };
-        if (brush is not null)
-            textBlock.SetResourceReference(TextBlock.ForegroundProperty, brush);
-        return textBlock;
     }
 
     private void RunOnUi(Action action)
@@ -148,11 +162,48 @@ public partial class ConfigView : UserControl
             Dispatcher.Invoke(action);
     }
 
-    private sealed class AgentConfigCard
+    private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
     {
-        public required Border Root { get; init; }
-        public required TextBlock DataMinerId { get; init; }
-        public required TextBlock NodeId { get; init; }
-        public required TextBlock Status { get; init; }
+        while (child is not null)
+        {
+            if (child is T match)
+                return match;
+
+            child = VisualTreeHelper.GetParent(child);
+        }
+
+        return null;
+    }
+
+    private sealed class AgentConfigRow : INotifyPropertyChanged
+    {
+        public AgentConfigRow(string agentName)
+        {
+            AgentName = agentName;
+        }
+
+        public string AgentName { get; }
+        public string DataMinerId { get => _dataMinerId; set => Set(ref _dataMinerId, value); }
+        public string NodeId { get => _nodeId; set => Set(ref _nodeId, value); }
+        public string SwarmingEnabled { get => _swarmingEnabled; set => Set(ref _swarmingEnabled, value); }
+        public string DatabaseType { get => _databaseType; set => Set(ref _databaseType, value); }
+        public string Status { get => _status; set => Set(ref _status, value); }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private string _dataMinerId = "Loading...";
+        private string _nodeId = "Loading...";
+        private string _swarmingEnabled = "Loading...";
+        private string _databaseType = "Loading...";
+        private string _status = "Loading...";
+
+        private void Set(ref string field, string value, [CallerMemberName] string? propertyName = null)
+        {
+            if (field == value)
+                return;
+
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
     }
 }
