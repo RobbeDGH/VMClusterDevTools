@@ -71,6 +71,7 @@ public partial class ConfigView : UserControl
             "IP" => row?.IpAddresses,
             "Swarming" => row?.SwarmingEnabled,
             "Database" => row?.DatabaseType,
+            "Failover" => row?.Failover,
             "Softlaunch" => row?.Softlaunch,
             "Status" => row?.Status,
             _ => null,
@@ -145,6 +146,7 @@ public partial class ConfigView : UserControl
                 row.IpAddresses = info.IpAddresses ?? "Unavailable";
                 row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
                 row.DatabaseType = info.DatabaseType ?? "Unavailable";
+                row.Failover = info.Failover ?? "Unavailable";
                 row.Softlaunch = info.Softlaunch ?? "Unavailable";
                 row.Status = info.Error;
                 return;
@@ -155,6 +157,7 @@ public partial class ConfigView : UserControl
             row.IpAddresses = info.IpAddresses ?? "";
             row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
             row.DatabaseType = info.DatabaseType ?? "Unavailable";
+            row.Failover = info.Failover ?? "False";
             row.Softlaunch = info.Softlaunch ?? "";
             row.Status = "Loaded";
         });
@@ -194,6 +197,7 @@ public partial class ConfigView : UserControl
         public string IpAddresses { get => _ipAddresses; set => Set(ref _ipAddresses, value); }
         public string SwarmingEnabled { get => _swarmingEnabled; set => Set(ref _swarmingEnabled, value); }
         public string DatabaseType { get => _databaseType; set => Set(ref _databaseType, value); }
+        public string Failover { get => _failover; set => Set(ref _failover, value); }
         public string Softlaunch { get => _softlaunch; set => Set(ref _softlaunch, value); }
         public string Status { get => _status; set => Set(ref _status, value); }
 
@@ -204,6 +208,7 @@ public partial class ConfigView : UserControl
         private string _ipAddresses = "Loading...";
         private string _swarmingEnabled = "Loading...";
         private string _databaseType = "Loading...";
+        private string _failover = "Loading...";
         private string _softlaunch = "Loading...";
         private string _status = "Loading...";
 

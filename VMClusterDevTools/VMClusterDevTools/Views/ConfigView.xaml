@@ -108,6 +108,8 @@
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
                     <DataGridTextColumn Header="Database" Binding="{Binding DatabaseType}" Width="150"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
+                    <DataGridTextColumn Header="Failover" Binding="{Binding Failover}" Width="120"
+                                        ElementStyle="{StaticResource ConfigTableTextStyle}"/>
                     <DataGridTextColumn Header="Softlaunch" Binding="{Binding Softlaunch}" Width="240"
                                         ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
                     <DataGridTemplateColumn Header="Status" Width="220">

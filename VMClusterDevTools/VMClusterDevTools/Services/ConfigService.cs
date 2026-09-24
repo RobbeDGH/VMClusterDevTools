@@ -10,6 +10,7 @@ public record AgentConfigInfo(
     string? IpAddresses,
     bool? SwarmingEnabled,
     string? DatabaseType,
+    string? Failover,
     string? Softlaunch,
     string? Error);
 
@@ -47,6 +48,7 @@ public sealed class ConfigService
             values.TryGetValue("IpAddresses", out var ipAddresses);
             values.TryGetValue("SwarmingEnabled", out var swarmingValue);
             values.TryGetValue("DatabaseType", out var databaseType);
+            values.TryGetValue("Failover", out var failover);
             values.TryGetValue("Softlaunch", out var softlaunch);
             values.TryGetValue("Errors", out var errors);
 
@@ -60,6 +62,7 @@ public sealed class ConfigService
             }
 
             if (dataMinerId is null && nodeId is null && ipAddresses is null && swarmingEnabled is null && databaseType is null &&
+                failover is null &&
                 softlaunch is null && errors is null)
                 errors = "The remote command returned no configuration values.";
 
@@ -70,12 +73,13 @@ public sealed class ConfigService
                 string.IsNullOrWhiteSpace(ipAddresses) ? null : ipAddresses.Replace('|', '\n'),
                 swarmingEnabled,
                 databaseType,
+                failover,
                 string.IsNullOrWhiteSpace(softlaunch) ? null : softlaunch.Replace('|', '\n'),
                 errors);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new AgentConfigInfo(hostname, null, null, null, null, null, null, ex.Message);
+            return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, ex.Message);
         }
     }
 
@@ -119,6 +123,18 @@ public sealed class ConfigService
                 Write-Output ("DatabaseType`t" + $databaseXml.SelectSingleNode("/*[local-name()='DataBases']/*[local-name()='DataBase'][@active='true'][1]/@type").Value)
             } catch {
                 $errors.Add("Database: " + $_.Exception.Message)
+            }
+            try {
+                $dmsXml = [xml](Get-Content -Raw -LiteralPath 'C:\Skyline DataMiner\DMS.xml')
+                $failover = $dmsXml.SelectSingleNode("/*[local-name()='DMS']/*[local-name()='Failover'][translate(@active,'TRUE','true')='true'][1]")
+                if ($null -eq $failover) {
+                    Write-Output "Failover`tFalse"
+                } else {
+                    $state = $failover.SelectSingleNode("*[local-name()='State']/@state").Value
+                    Write-Output ("Failover`t" + ($(if ([string]::IsNullOrWhiteSpace($state)) { 'Unknown' } else { $state })))
+                }
+            } catch {
+                $errors.Add("Failover: " + $_.Exception.Message)
             }
             try {
                 $softlaunchXml = [xml](Get-Content -Raw -LiteralPath '{{SoftlaunchConfigPath}}')
