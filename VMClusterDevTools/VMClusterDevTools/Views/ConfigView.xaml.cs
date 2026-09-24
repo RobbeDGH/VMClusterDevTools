@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 
@@ -78,13 +77,15 @@ public partial class ConfigView : UserControl
             {
                 card.DataMinerId.Text = "Unavailable";
                 card.NodeId.Text = "Unavailable";
-                card.Error.Text = info.Error;
-                card.Error.Visibility = Visibility.Visible;
+                card.Status.Text = info.Error;
+                card.Status.SetResourceReference(TextBlock.ForegroundProperty, "RedBrush");
                 return;
             }
 
             card.DataMinerId.Text = info.DataMinerId ?? "Unavailable";
             card.NodeId.Text = info.NodeId ?? "Unavailable";
+            card.Status.Text = "Loaded";
+            card.Status.SetResourceReference(TextBlock.ForegroundProperty, "GreenBrush");
         });
     }
 
@@ -93,26 +94,26 @@ public partial class ConfigView : UserControl
         var name = ValueText(agent.Hostname);
         var dataMinerId = ValueText("Loading...");
         var nodeId = ValueText("Loading...");
-        var error = ValueText("", "RedBrush");
-        error.Visibility = Visibility.Collapsed;
+        var status = ValueText("Loading...", "SubtextBrush");
 
-        var stack = new StackPanel();
-        stack.Children.Add(name);
-        stack.Children.Add(Separator());
-        stack.Children.Add(SectionHeader("DataMiner ID"));
-        stack.Children.Add(dataMinerId);
-        stack.Children.Add(SectionHeader("Node ID"));
-        stack.Children.Add(nodeId);
-        stack.Children.Add(error);
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+        row.Children.Add(name);
+        Grid.SetColumn(dataMinerId, 1);
+        row.Children.Add(dataMinerId);
+        Grid.SetColumn(nodeId, 2);
+        row.Children.Add(nodeId);
+        Grid.SetColumn(status, 3);
+        row.Children.Add(status);
 
         var root = new Border
         {
-            Width = 360,
-            Margin = new Thickness(0, 0, 12, 12),
-            Padding = new Thickness(14),
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(1),
-            Child = stack,
+            Padding = new Thickness(10, 7, 10, 7),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = row,
         };
         root.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
         root.SetResourceReference(Border.BorderBrushProperty, "Surface2Brush");
@@ -122,7 +123,7 @@ public partial class ConfigView : UserControl
             Root = root,
             DataMinerId = dataMinerId,
             NodeId = nodeId,
-            Error = error,
+            Status = status,
         };
     }
 
@@ -131,31 +132,11 @@ public partial class ConfigView : UserControl
         var textBlock = new TextBlock
         {
             Text = text,
-            Margin = new Thickness(0, 0, 0, 8),
+            VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
         };
         if (brush is not null)
             textBlock.SetResourceReference(TextBlock.ForegroundProperty, brush);
-        return textBlock;
-    }
-
-    private static Border Separator()
-    {
-        var separator = new Border { Height = 1, Margin = new Thickness(0, 2, 0, 8) };
-        separator.SetResourceReference(Border.BackgroundProperty, "Surface2Brush");
-        return separator;
-    }
-
-    private static TextBlock SectionHeader(string text)
-    {
-        var textBlock = new TextBlock
-        {
-            Text = text,
-            FontSize = 10,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 3),
-        };
-        textBlock.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
         return textBlock;
     }
 
@@ -172,6 +153,6 @@ public partial class ConfigView : UserControl
         public required Border Root { get; init; }
         public required TextBlock DataMinerId { get; init; }
         public required TextBlock NodeId { get; init; }
-        public required TextBlock Error { get; init; }
+        public required TextBlock Status { get; init; }
     }
 }
