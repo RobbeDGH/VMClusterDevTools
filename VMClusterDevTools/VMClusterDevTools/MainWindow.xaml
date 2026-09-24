@@ -205,6 +205,12 @@
                         <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
                               Data="M4.5 2C3.12 2 2 3.12 2 4.5V6H3V4.5C3 3.67 3.67 3 4.5 3H6V2H4.5Z M10 2V3H11.5C12.33 3 13 3.67 13 4.5V6H14V4.5C14 3.12 12.88 2 11.5 2H10Z M7 5V7H5V9H7V11H9V9H11V7H9V5H7Z M2 10V11.5C2 12.88 3.12 14 4.5 14H6V13H4.5C3.67 13 3 12.33 3 11.5V10H2Z M13 10V11.5C13 12.33 12.33 13 11.5 13H10V14H11.5C12.88 14 14 12.88 14 11.5V10H13Z"/>
                     </ToggleButton>
+                    <ToggleButton x:Name="NavConfig" Style="{StaticResource SidebarButtonStyle}"
+                                  ToolTip="Config"
+                                  Checked="NavConfig_Checked">
+                        <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
+                              Data="M2 2H14V14H2V2ZM3 3V13H13V3H3ZM5 5H11V6H5V5ZM5 7H11V8H5V7ZM5 9H9V10H5V9Z"/>
+                    </ToggleButton>
                 </StackPanel>
                 <!-- Bottom icons -->
                 <StackPanel DockPanel.Dock="Bottom">
@@ -225,6 +231,7 @@
             <views:LogsView x:Name="LogsPage" Visibility="Collapsed"/>
             <views:UpgradeView x:Name="UpgradePage" Visibility="Collapsed"/>
             <views:AttachView x:Name="AttachPage" Visibility="Collapsed"/>
+            <views:ConfigView x:Name="ConfigPage" Visibility="Collapsed"/>
             <Border x:Name="SettingsHost" Background="{DynamicResource WindowBg}" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>

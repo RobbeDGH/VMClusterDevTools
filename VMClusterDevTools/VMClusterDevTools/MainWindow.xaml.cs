@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         LogsPage.ClusterChanged += OnClusterChanged;
         UpgradePage.ClusterChanged += OnClusterChanged;
         AttachPage.ClusterChanged += OnClusterChanged;
+        ConfigPage.ClusterChanged += OnClusterChanged;
         var theme = ReadLastTheme() == "light" ? "light" : "dark";
         ApplyTheme(theme, updateDwm: false);
         LoadConfig();
@@ -76,6 +77,7 @@ public partial class MainWindow : Window
         NavLogs.IsChecked = page == "logs";
         NavUpgrade.IsChecked = page == "upgrade";
         NavAttach.IsChecked = page == "attach";
+        NavConfig.IsChecked = page == "config";
         NavSettings.IsChecked = page == "settings";
 
         HealthPage.Visibility = page == "health" ? Visibility.Visible : Visibility.Collapsed;
@@ -83,6 +85,7 @@ public partial class MainWindow : Window
         LogsPage.Visibility = page == "logs" ? Visibility.Visible : Visibility.Collapsed;
         UpgradePage.Visibility = page == "upgrade" ? Visibility.Visible : Visibility.Collapsed;
         AttachPage.Visibility = page == "attach" ? Visibility.Visible : Visibility.Collapsed;
+        ConfigPage.Visibility = page == "config" ? Visibility.Visible : Visibility.Collapsed;
         SettingsHost.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
         if (page == "settings")
@@ -99,6 +102,9 @@ public partial class MainWindow : Window
 
         if (page == "attach")
             AttachPage.Activate(_appConfig, _selectedCluster);
+
+        if (page == "config")
+            ConfigPage.Activate(_appConfig, _selectedCluster);
     }
 
     private void NavHealth_Checked(object sender, RoutedEventArgs e) => NavigateTo("health");
@@ -106,6 +112,7 @@ public partial class MainWindow : Window
     private void NavLogs_Checked(object sender, RoutedEventArgs e) => NavigateTo("logs");
     private void NavUpgrade_Checked(object sender, RoutedEventArgs e) => NavigateTo("upgrade");
     private void NavAttach_Checked(object sender, RoutedEventArgs e) => NavigateTo("attach");
+    private void NavConfig_Checked(object sender, RoutedEventArgs e) => NavigateTo("config");
     private void NavSettings_Checked(object sender, RoutedEventArgs e) => NavigateTo("settings");
 
     private void ShowSettingsView()
