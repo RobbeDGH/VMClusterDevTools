@@ -7,6 +7,7 @@ public record AgentConfigInfo(
     string AgentName,
     string? DataMinerId,
     string? NodeId,
+    string? IpAddresses,
     bool? SwarmingEnabled,
     string? DatabaseType,
     string? Softlaunch,
@@ -43,6 +44,7 @@ public sealed class ConfigService
 
             values.TryGetValue("Dmaid", out var dataMinerId);
             values.TryGetValue("NodeId", out var nodeId);
+            values.TryGetValue("IpAddresses", out var ipAddresses);
             values.TryGetValue("SwarmingEnabled", out var swarmingValue);
             values.TryGetValue("DatabaseType", out var databaseType);
             values.TryGetValue("Softlaunch", out var softlaunch);
@@ -57,7 +59,7 @@ public sealed class ConfigService
                     swarmingEnabled = parsedSwarmingEnabled;
             }
 
-            if (dataMinerId is null && nodeId is null && swarmingEnabled is null && databaseType is null &&
+            if (dataMinerId is null && nodeId is null && ipAddresses is null && swarmingEnabled is null && databaseType is null &&
                 softlaunch is null && errors is null)
                 errors = "The remote command returned no configuration values.";
 
@@ -65,6 +67,7 @@ public sealed class ConfigService
                 hostname,
                 dataMinerId,
                 nodeId,
+                string.IsNullOrWhiteSpace(ipAddresses) ? null : ipAddresses.Replace('|', '\n'),
                 swarmingEnabled,
                 databaseType,
                 string.IsNullOrWhiteSpace(softlaunch) ? null : softlaunch.Replace('|', '\n'),
@@ -72,7 +75,7 @@ public sealed class ConfigService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new AgentConfigInfo(hostname, null, null, null, null, null, ex.Message);
+            return new AgentConfigInfo(hostname, null, null, null, null, null, null, ex.Message);
         }
     }
 
@@ -91,6 +94,15 @@ public sealed class ConfigService
                 Write-Output ("NodeId`t" + (Get-Content -Raw -LiteralPath '{{NodeIdPath}}').Trim())
             } catch {
                 $errors.Add("Node ID: " + $_.Exception.Message)
+            }
+            try {
+                $ipAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop |
+                    Where-Object { $_.IPAddress -notlike '127.*' } |
+                    Select-Object -ExpandProperty IPAddress |
+                    Sort-Object -Unique)
+                Write-Output ("IpAddresses`t" + ($ipAddresses -join '|'))
+            } catch {
+                $errors.Add("IP addresses: " + $_.Exception.Message)
             }
             try {
                 $swarmingXml = [xml](Get-Content -Raw -LiteralPath '{{SwarmingConfigPath}}')

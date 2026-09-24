@@ -68,6 +68,7 @@ public partial class ConfigView : UserControl
             "Agent" => row?.AgentName,
             "DataMiner ID" => row?.DataMinerId,
             "Node ID" => row?.NodeId,
+            "IP" => row?.IpAddresses,
             "Swarming" => row?.SwarmingEnabled,
             "Database" => row?.DatabaseType,
             "Softlaunch" => row?.Softlaunch,
@@ -141,6 +142,7 @@ public partial class ConfigView : UserControl
             {
                 row.DataMinerId = info.DataMinerId ?? "Unavailable";
                 row.NodeId = info.NodeId ?? "Unavailable";
+                row.IpAddresses = info.IpAddresses ?? "Unavailable";
                 row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
                 row.DatabaseType = info.DatabaseType ?? "Unavailable";
                 row.Softlaunch = info.Softlaunch ?? "Unavailable";
@@ -150,6 +152,7 @@ public partial class ConfigView : UserControl
 
             row.DataMinerId = info.DataMinerId ?? "Unavailable";
             row.NodeId = info.NodeId ?? "Unavailable";
+            row.IpAddresses = info.IpAddresses ?? "";
             row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
             row.DatabaseType = info.DatabaseType ?? "Unavailable";
             row.Softlaunch = info.Softlaunch ?? "";
@@ -188,6 +191,7 @@ public partial class ConfigView : UserControl
         public string AgentName { get; }
         public string DataMinerId { get => _dataMinerId; set => Set(ref _dataMinerId, value); }
         public string NodeId { get => _nodeId; set => Set(ref _nodeId, value); }
+        public string IpAddresses { get => _ipAddresses; set => Set(ref _ipAddresses, value); }
         public string SwarmingEnabled { get => _swarmingEnabled; set => Set(ref _swarmingEnabled, value); }
         public string DatabaseType { get => _databaseType; set => Set(ref _databaseType, value); }
         public string Softlaunch { get => _softlaunch; set => Set(ref _softlaunch, value); }
@@ -197,6 +201,7 @@ public partial class ConfigView : UserControl
 
         private string _dataMinerId = "Loading...";
         private string _nodeId = "Loading...";
+        private string _ipAddresses = "Loading...";
         private string _swarmingEnabled = "Loading...";
         private string _databaseType = "Loading...";
         private string _softlaunch = "Loading...";

@@ -102,6 +102,8 @@
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
                     <DataGridTextColumn Header="Node ID" Binding="{Binding NodeId}" Width="220"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
+                    <DataGridTextColumn Header="IP" Binding="{Binding IpAddresses}" Width="180"
+                                        ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
                     <DataGridTextColumn Header="Swarming" Binding="{Binding SwarmingEnabled}" Width="110"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
                     <DataGridTextColumn Header="Database" Binding="{Binding DatabaseType}" Width="150"
