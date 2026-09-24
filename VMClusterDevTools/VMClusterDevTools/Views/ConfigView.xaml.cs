@@ -144,9 +144,9 @@ public partial class ConfigView : UserControl
                 row.DataMinerId = info.DataMinerId ?? "Unavailable";
                 row.NodeId = info.NodeId ?? "Unavailable";
                 row.IpAddresses = info.IpAddresses ?? "Unavailable";
-                row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
+                row.SwarmingEnabled = FormatBoolean(info.SwarmingEnabled);
                 row.DatabaseType = info.DatabaseType ?? "Unavailable";
-                row.Failover = info.Failover ?? "Unavailable";
+                row.Failover = FormatFailover(info.Failover);
                 row.Softlaunch = info.Softlaunch ?? "Unavailable";
                 row.Status = info.Error;
                 return;
@@ -155,9 +155,9 @@ public partial class ConfigView : UserControl
             row.DataMinerId = info.DataMinerId ?? "Unavailable";
             row.NodeId = info.NodeId ?? "Unavailable";
             row.IpAddresses = info.IpAddresses ?? "";
-            row.SwarmingEnabled = info.SwarmingEnabled?.ToString() ?? "Unavailable";
+            row.SwarmingEnabled = FormatBoolean(info.SwarmingEnabled);
             row.DatabaseType = info.DatabaseType ?? "Unavailable";
-            row.Failover = info.Failover ?? "False";
+            row.Failover = FormatFailover(info.Failover);
             row.Softlaunch = info.Softlaunch ?? "";
             row.Status = "Loaded";
         });
@@ -170,6 +170,16 @@ public partial class ConfigView : UserControl
         else
             Dispatcher.Invoke(action);
     }
+
+    private static string FormatBoolean(bool? value) => value switch
+    {
+        true => "\u2714",
+        false => "\u2718",
+        _ => "Unavailable",
+    };
+
+    private static string FormatFailover(string? value) =>
+        string.Equals(value, "False", StringComparison.OrdinalIgnoreCase) ? "\u2718" : value ?? "Unavailable";
 
     private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
     {
