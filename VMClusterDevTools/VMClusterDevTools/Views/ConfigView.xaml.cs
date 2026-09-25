@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -18,6 +18,17 @@ public partial class ConfigView : UserControl
     private CancellationTokenSource? _cts;
     private readonly ObservableCollection<AgentConfigRow> _configRows = [];
     private readonly DispatcherTimer _copyToastTimer;
+    private static readonly (string Key, string Label)[] ConfigDefinitions =
+    [
+        ("DataMinerId", "DataMiner ID"),
+        ("NodeId", "Node ID"),
+        ("IpAddresses", "IP"),
+        ("DatabaseType", "Database"),
+        ("SwarmingEnabled", "Swarming"),
+        ("Failover", "Failover"),
+        ("Softlaunch", "Softlaunch"),
+        ("Status", "Status"),
+    ];
 
     public event Action<Cluster?>? ClusterChanged;
 
@@ -62,25 +73,26 @@ public partial class ConfigView : UserControl
         if (FindVisualParent<DataGridCell>(e.OriginalSource as DependencyObject) is not { } cell)
             return;
 
-        var row = cell.DataContext as AgentConfigRow;
-        var text = cell.Column?.Header?.ToString() switch
-        {
-            "Agent" => row?.AgentName,
-            "DataMiner ID" => row?.DataMinerId,
-            "Node ID" => row?.NodeId,
-            "IP" => row?.IpAddresses,
-            "Swarming" => row?.SwarmingEnabled,
-            "Database" => row?.DatabaseType,
-            "Failover" => row?.Failover,
-            "Softlaunch" => row?.Softlaunch,
-            "Status" => row?.Status,
-            _ => null,
-        };
+        if (cell.DataContext is not AgentConfigRow row)
+            return;
+
+        var columnName = cell.Column?.Header?.ToString();
+        var text = columnName == "Config" ? row.Label : row.GetValue(columnName);
 
         if (!string.IsNullOrEmpty(text))
         {
             Clipboard.SetText(text);
             ShowCopyToast();
+
+            if (e.ClickCount == 2 && row.Key == "Status" && text is not ("Loaded" or "Loading..."))
+            {
+                MessageBox.Show(
+                    text,
+                    $"Configuration error: {columnName}",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                e.Handled = true;
+            }
         }
     }
 
@@ -97,21 +109,6 @@ public partial class ConfigView : UserControl
         CopyToast.Visibility = Visibility.Collapsed;
     }
 
-    private void ConfigStatus_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ClickCount == 2 &&
-            sender is TextBlock { DataContext: AgentConfigRow row } &&
-            row.Status is not ("Loaded" or "Loading..."))
-        {
-            MessageBox.Show(
-                row.Status,
-                $"Configuration error: {row.AgentName}",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-            e.Handled = true;
-        }
-    }
-
     private void StartRefresh(Cluster cluster)
     {
         _cts?.Cancel();
@@ -119,19 +116,45 @@ public partial class ConfigView : UserControl
         _cts = cts;
         _configRows.Clear();
 
-        var rows = new List<(Agent Agent, AgentConfigRow Row)>();
-        foreach (var agent in cluster.Agents)
+        while (ConfigTable.Columns.Count > 1)
+            ConfigTable.Columns.RemoveAt(ConfigTable.Columns.Count - 1);
+
+        var agents = cluster.Agents.ToArray();
+        var cellStyle = (Style)ConfigTable.Resources["ConfigTableMultilineTextStyle"];
+        foreach (var agent in agents)
         {
-            var row = new AgentConfigRow(agent.Hostname);
-            _configRows.Add(row);
-            rows.Add((agent, row));
+            ConfigTable.Columns.Add(new DataGridTextColumn
+            {
+                Header = agent.Hostname,
+                Binding = new Binding($"Values[{agent.Hostname}]"),
+                Width = DataGridLength.SizeToCells,
+                ElementStyle = cellStyle,
+            });
         }
 
-        foreach (var (agent, row) in rows)
-            _ = Task.Run(() => RefreshAgentAsync(agent, row, cts.Token), cts.Token);
+        var rows = new Dictionary<string, AgentConfigRow>(StringComparer.Ordinal);
+        foreach (var definition in ConfigDefinitions)
+        {
+            rows[definition.Key] = new AgentConfigRow(
+                definition.Key,
+                definition.Label,
+                agents.Select(agent => agent.Hostname));
+        }
+
+        foreach (var definition in ConfigDefinitions)
+        {
+            var row = rows[definition.Key];
+            _configRows.Add(row);
+        }
+
+        foreach (var agent in agents)
+            _ = Task.Run(() => RefreshAgentAsync(agent, rows, cts.Token), cts.Token);
     }
 
-    private async Task RefreshAgentAsync(Agent agent, AgentConfigRow row, CancellationToken ct)
+    private async Task RefreshAgentAsync(
+        Agent agent,
+        IReadOnlyDictionary<string, AgentConfigRow> rows,
+        CancellationToken ct)
     {
         var info = await _configService.GetAgentConfigAsync(agent.Hostname, ct);
         if (ct.IsCancellationRequested)
@@ -141,26 +164,28 @@ public partial class ConfigView : UserControl
         {
             if (info.Error is not null)
             {
-                row.DataMinerId = info.DataMinerId ?? "Unavailable";
-                row.NodeId = info.NodeId ?? "Unavailable";
-                row.IpAddresses = info.IpAddresses ?? "Unavailable";
-                row.SwarmingEnabled = FormatBoolean(info.SwarmingEnabled);
-                row.DatabaseType = info.DatabaseType ?? "Unavailable";
-                row.Failover = FormatFailover(info.Failover);
-                row.Softlaunch = info.Softlaunch ?? "Unavailable";
-                row.Status = info.Error;
+                SetAgentValue(rows, agent.Hostname, info, info.Error);
                 return;
             }
 
-            row.DataMinerId = info.DataMinerId ?? "Unavailable";
-            row.NodeId = info.NodeId ?? "Unavailable";
-            row.IpAddresses = info.IpAddresses ?? "";
-            row.SwarmingEnabled = FormatBoolean(info.SwarmingEnabled);
-            row.DatabaseType = info.DatabaseType ?? "Unavailable";
-            row.Failover = FormatFailover(info.Failover);
-            row.Softlaunch = info.Softlaunch ?? "";
-            row.Status = "Loaded";
+            SetAgentValue(rows, agent.Hostname, info, "Loaded");
         });
+    }
+
+    private static void SetAgentValue(
+        IReadOnlyDictionary<string, AgentConfigRow> rows,
+        string agentName,
+        AgentConfigInfo info,
+        string status)
+    {
+        rows["DataMinerId"].SetValue(agentName, info.DataMinerId ?? "Unavailable");
+        rows["NodeId"].SetValue(agentName, info.NodeId ?? "Unavailable");
+        rows["IpAddresses"].SetValue(agentName, info.IpAddresses ?? "Unavailable");
+        rows["DatabaseType"].SetValue(agentName, info.DatabaseType ?? "Unavailable");
+        rows["SwarmingEnabled"].SetValue(agentName, FormatBoolean(info.SwarmingEnabled));
+        rows["Failover"].SetValue(agentName, FormatFailover(info.Failover));
+        rows["Softlaunch"].SetValue(agentName, info.Softlaunch ?? (info.Error is null ? "" : "Unavailable"));
+        rows["Status"].SetValue(agentName, status);
     }
 
     private void RunOnUi(Action action)
@@ -196,39 +221,31 @@ public partial class ConfigView : UserControl
 
     private sealed class AgentConfigRow : INotifyPropertyChanged
     {
-        public AgentConfigRow(string agentName)
+        public AgentConfigRow(string key, string label, IEnumerable<string> agentNames)
         {
-            AgentName = agentName;
+            Key = key;
+            Label = label;
+            foreach (var agentName in agentNames)
+                Values[agentName] = "Loading...";
         }
 
-        public string AgentName { get; }
-        public string DataMinerId { get => _dataMinerId; set => Set(ref _dataMinerId, value); }
-        public string NodeId { get => _nodeId; set => Set(ref _nodeId, value); }
-        public string IpAddresses { get => _ipAddresses; set => Set(ref _ipAddresses, value); }
-        public string SwarmingEnabled { get => _swarmingEnabled; set => Set(ref _swarmingEnabled, value); }
-        public string DatabaseType { get => _databaseType; set => Set(ref _databaseType, value); }
-        public string Failover { get => _failover; set => Set(ref _failover, value); }
-        public string Softlaunch { get => _softlaunch; set => Set(ref _softlaunch, value); }
-        public string Status { get => _status; set => Set(ref _status, value); }
+        public string Key { get; }
+        public string Label { get; }
+        public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        private string _dataMinerId = "Loading...";
-        private string _nodeId = "Loading...";
-        private string _ipAddresses = "Loading...";
-        private string _swarmingEnabled = "Loading...";
-        private string _databaseType = "Loading...";
-        private string _failover = "Loading...";
-        private string _softlaunch = "Loading...";
-        private string _status = "Loading...";
+        public string? GetValue(string? agentName) =>
+            agentName is not null && Values.TryGetValue(agentName, out var value) ? value : null;
 
-        private void Set(ref string field, string value, [CallerMemberName] string? propertyName = null)
+        public void SetValue(string agentName, string value)
         {
-            if (field == value)
+            if (Values.TryGetValue(agentName, out var existing) && existing == value)
                 return;
 
-            field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+            Values[agentName] = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Values)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs($"Values[{agentName}]"));
         }
     }
 }

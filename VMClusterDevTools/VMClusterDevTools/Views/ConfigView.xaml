@@ -96,35 +96,8 @@
                     </Style>
                 </DataGrid.Resources>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Agent" Binding="{Binding AgentName}" Width="SizeToCells"
+                    <DataGridTextColumn Header="Config" Binding="{Binding Label}" Width="SizeToCells"
                                         ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="DataMiner ID" Binding="{Binding DataMinerId}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Node ID" Binding="{Binding NodeId}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="IP" Binding="{Binding IpAddresses}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
-                    <DataGridTextColumn Header="Database" Binding="{Binding DatabaseType}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Swarming" Binding="{Binding SwarmingEnabled}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Failover" Binding="{Binding Failover}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableTextStyle}"/>
-                    <DataGridTextColumn Header="Softlaunch" Binding="{Binding Softlaunch}" Width="SizeToCells"
-                                        ElementStyle="{StaticResource ConfigTableMultilineTextStyle}"/>
-                    <DataGridTemplateColumn Header="Status" Width="*">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Status}"
-                                           Foreground="{Binding RelativeSource={RelativeSource AncestorType={x:Type DataGridCell}}, Path=Foreground}"
-                                           TextWrapping="Wrap"
-                                           ToolTip="{Binding Status}"
-                                           VerticalAlignment="Center"
-                                           Padding="6,0"
-                                           MouseLeftButtonDown="ConfigStatus_MouseLeftButtonDown"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
