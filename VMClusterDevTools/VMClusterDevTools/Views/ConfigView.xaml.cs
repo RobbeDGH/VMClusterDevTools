@@ -27,6 +27,7 @@ public partial class ConfigView : UserControl
         ("SwarmingEnabled", "Swarming"),
         ("Failover", "Failover"),
         ("Softlaunch", "Softlaunch"),
+        ("DxMs", "DxMs"),
         ("Status", "Status"),
     ];
 
@@ -185,6 +186,7 @@ public partial class ConfigView : UserControl
         rows["SwarmingEnabled"].SetValue(agentName, FormatBoolean(info.SwarmingEnabled));
         rows["Failover"].SetValue(agentName, FormatFailover(info.Failover));
         rows["Softlaunch"].SetValue(agentName, info.Softlaunch ?? (info.Error is null ? "" : "Unavailable"));
+        rows["DxMs"].SetValue(agentName, info.DxMs ?? (info.Error is null ? "" : "Unavailable"));
         rows["Status"].SetValue(agentName, status);
     }
 

@@ -12,6 +12,7 @@ public record AgentConfigInfo(
     string? DatabaseType,
     string? Failover,
     string? Softlaunch,
+    string? DxMs,
     string? Error);
 
 public sealed class ConfigService
@@ -50,6 +51,7 @@ public sealed class ConfigService
             values.TryGetValue("DatabaseType", out var databaseType);
             values.TryGetValue("Failover", out var failover);
             values.TryGetValue("Softlaunch", out var softlaunch);
+            values.TryGetValue("DxMs", out var dxMs);
             values.TryGetValue("Errors", out var errors);
 
             bool? swarmingEnabled = null;
@@ -63,7 +65,7 @@ public sealed class ConfigService
 
             if (dataMinerId is null && nodeId is null && ipAddresses is null && swarmingEnabled is null && databaseType is null &&
                 failover is null &&
-                softlaunch is null && errors is null)
+                softlaunch is null && dxMs is null && errors is null)
                 errors = "The remote command returned no configuration values.";
 
             return new AgentConfigInfo(
@@ -75,11 +77,12 @@ public sealed class ConfigService
                 databaseType,
                 failover,
                 string.IsNullOrWhiteSpace(softlaunch) ? null : softlaunch.Replace('|', '\n'),
+                string.IsNullOrWhiteSpace(dxMs) ? null : dxMs.Replace('|', '\n'),
                 errors);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, ex.Message);
+            return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, null, ex.Message);
         }
     }
 
@@ -148,6 +151,28 @@ public sealed class ConfigService
                 } else {
                     Write-Output "Softlaunch`t"
                 }
+            }
+            try {
+                $uninstallPaths = @(
+                    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                    'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                    'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+                )
+                $dxMsEntries = @(
+                    foreach ($path in $uninstallPaths) {
+                        Get-ItemProperty -Path $path -ErrorAction SilentlyContinue |
+                            Where-Object {
+                                $_.DisplayName -like 'DataMiner *' -and
+                                -not [string]::IsNullOrWhiteSpace($_.DisplayVersion)
+                            } |
+                            ForEach-Object {
+                                '{0} {1}' -f $_.DisplayName.Substring(9), $_.DisplayVersion
+                            }
+                    }
+                ) | Sort-Object -Unique
+                Write-Output ("DxMs`t" + ($dxMsEntries -join '|'))
+            } catch {
+                $errors.Add("DxMs: " + $_.Exception.Message)
             }
             if ($errors.Count -gt 0) {
                 Write-Output ("Errors`t" + ($errors -join " | "))
