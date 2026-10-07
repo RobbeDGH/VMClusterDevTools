@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -43,7 +44,7 @@ public partial class UpgradeView : UserControl
     private sealed record Step(string Name, DateTime Start, DateTime? End, List<CustomAction> Actions);
     private sealed record CustomAction(string Name, DateTime Start, DateTime? End);
     private sealed record Phase(string Name, DateTime Start, DateTime? End, List<Step> Steps);
-    private sealed record NodeTimeline(string NodeName, List<Phase> Phases);
+    private sealed record NodeTimeline(string NodeName, string? ProgressLogPath, List<Phase> Phases);
 
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
@@ -159,17 +160,17 @@ public partial class UpgradeView : UserControl
             try
             {
                 if (File.Exists(path))
-                    result.Add(new NodeTimeline(agent.Hostname, ParseProgressLog(File.ReadLines(path))));
+                    result.Add(new NodeTimeline(agent.Hostname, path, ParseProgressLog(File.ReadLines(path))));
                 else
-                    result.Add(new NodeTimeline(agent.Hostname, []));
+                    result.Add(new NodeTimeline(agent.Hostname, null, []));
             }
             catch (IOException)
             {
-                result.Add(new NodeTimeline(agent.Hostname, []));
+                result.Add(new NodeTimeline(agent.Hostname, null, []));
             }
             catch (UnauthorizedAccessException)
             {
-                result.Add(new NodeTimeline(agent.Hostname, []));
+                result.Add(new NodeTimeline(agent.Hostname, null, []));
             }
         }
 
@@ -284,6 +285,7 @@ public partial class UpgradeView : UserControl
         var visibleTimelines = timelines
             .Select(timeline => new NodeTimeline(
                 timeline.NodeName,
+                timeline.ProgressLogPath,
                 _showStartup
                     ? timeline.Phases
                     : timeline.Phases.Where(phase => !IsStartupPhase(phase)).ToList()))
@@ -332,7 +334,10 @@ public partial class UpgradeView : UserControl
         {
             var timeline = visibleTimelines[i];
             var y = rowTop;
-            AddLabelText(timeline.NodeName, 12, y + 25, 13, FontWeights.SemiBold, "TextBrush");
+            AddNodeLabel(timeline, y + 25);
+            if (timeline.ProgressLogPath is not null)
+                AddProgressLogButton(timeline.ProgressLogPath, y + 58);
+
             AddLabelText(FormatNodeDuration(timeline.Phases), 12, y + 44, 10, FontWeights.Normal, "SubtextBrush");
             AddLine(0, y + 43, timelineWidth, y + 43, "Surface3Brush", 1);
 
@@ -669,6 +674,60 @@ public partial class UpgradeView : UserControl
         Canvas.SetLeft(block, left);
         Canvas.SetTop(block, top);
         TimelineLabelsCanvas.Children.Add(block);
+    }
+
+    private void AddNodeLabel(NodeTimeline timeline, double top)
+    {
+        var block = new TextBlock
+        {
+            Text = timeline.NodeName,
+            Width = 92,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = timeline.NodeName,
+        };
+        Canvas.SetLeft(block, 12);
+        Canvas.SetTop(block, top);
+        TimelineLabelsCanvas.Children.Add(block);
+    }
+
+    private void AddProgressLogButton(string path, double top)
+    {
+        var button = new Button
+        {
+            Content = "Open",
+            Width = 38,
+            Height = 18,
+            Padding = new Thickness(2, 0, 2, 0),
+            FontSize = 9,
+            Tag = path,
+            ToolTip = $"Open {path}",
+        };
+        button.Click += ProgressLogButton_Click;
+        Canvas.SetLeft(button, 12);
+        Canvas.SetTop(button, top);
+        TimelineLabelsCanvas.Children.Add(button);
+    }
+
+    private void ProgressLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string path })
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Could not open the progress log.\n\n{ex.Message}",
+                "Open progress log",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 
     private void AddLine(double x1, double y1, double x2, double y2, string brushKey, double thickness)
