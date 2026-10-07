@@ -34,7 +34,12 @@ public sealed class ConfigService
     {
         try
         {
-            var result = await _remoteCommandRunner.RunAsync(hostname, BuildCommand(), ct);
+            var arguments = BuildPowerShellArguments();
+            var command = $"powershell.exe {arguments}";
+            var result = await _remoteCommandRunner.RunPowerShellAsync(hostname, arguments, ct);
+            if (result.Transport == RemoteTransport.WinRm && !ContainsConfigurationValue(result.Output))
+                result = await _remoteCommandRunner.RunViaPsExecAsync(hostname, command, ct);
+
             if (result.ExitCode != 0 && string.IsNullOrWhiteSpace(result.Output))
                 throw new InvalidOperationException("The remote command failed.");
 
@@ -86,7 +91,7 @@ public sealed class ConfigService
         }
     }
 
-    private static string BuildCommand()
+    private static string BuildPowerShellArguments()
     {
         const string script = $$"""
             $ErrorActionPreference = 'Stop'
@@ -181,8 +186,13 @@ public sealed class ConfigService
             """;
 
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        return $"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}";
+        return $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}";
     }
+
+    private static bool ContainsConfigurationValue(string output) =>
+        output
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => line.Contains('\t'));
 
     private static string AddError(string? existing, string message) =>
         string.IsNullOrWhiteSpace(existing) ? message : $"{existing} | {message}";

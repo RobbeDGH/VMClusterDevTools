@@ -66,14 +66,42 @@ public class RemoteCommandRunner
             _winRmUnavailable[hostname] = true;
         }
 
-        stopwatch.Restart();
+        return await RunViaPsExecAsync(hostname, command, ct);
+    }
+
+    public async Task<RemoteCommandResult> RunPowerShellAsync(string hostname, string arguments, CancellationToken ct)
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        if (_useWinRm && !_winRmUnavailable.ContainsKey(hostname))
+        {
+            var (exitCode, output) = await RunViaWinRmProcessAsync(hostname, "powershell.exe", arguments, ct);
+            if (!output.Contains(TransportFailureMarker, StringComparison.Ordinal))
+                return new RemoteCommandResult(exitCode, output, RemoteTransport.WinRm, stopwatch.Elapsed);
+
+            _winRmUnavailable[hostname] = true;
+        }
+
+        return await RunViaPsExecAsync(hostname, $"powershell.exe {arguments}", ct);
+    }
+
+    public async Task<RemoteCommandResult> RunViaPsExecAsync(string hostname, string command, CancellationToken ct)
+    {
+        var stopwatch = Stopwatch.StartNew();
         var (psExecExit, psExecOutput) = await ProcessRunner.RunAsync(_psExecPath, $@"\\{hostname} {command}", ct);
         return new RemoteCommandResult(psExecExit, StripPsExecBanner(psExecOutput), RemoteTransport.PsExec, stopwatch.Elapsed);
     }
 
-    private static async Task<(int ExitCode, string Output)> RunViaWinRmAsync(string hostname, string command, CancellationToken ct)
+    private static Task<(int ExitCode, string Output)> RunViaWinRmAsync(string hostname, string command, CancellationToken ct)
+        => RunViaWinRmProcessAsync(hostname, "cmd.exe", $"/d /s /c \"{command}\"", ct);
+
+    private static async Task<(int ExitCode, string Output)> RunViaWinRmProcessAsync(
+        string hostname,
+        string executable,
+        string arguments,
+        CancellationToken ct)
     {
-        var script = BuildWinRmScript(hostname, command);
+        var script = BuildWinRmScript(hostname, executable, arguments);
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
 
         // Only stdout is used: powershell.exe serializes its error stream as CLIXML when redirected,
@@ -86,27 +114,26 @@ public class RemoteCommandRunner
     }
 
     /// <summary>
-    /// Builds the local PowerShell script that relays <paramref name="command"/> to the agent.
+    /// Builds the local PowerShell script that starts an executable on the agent.
     /// The script is handed to powershell.exe base64 encoded, so neither the hostname nor the
     /// command needs to survive command line quoting.
     /// </summary>
     /// <remarks>
-    /// The agent side starts the command through ProcessStartInfo rather than PowerShell's native
+    /// The agent side starts the process through ProcessStartInfo rather than PowerShell's native
     /// command invocation, because the latter re-quotes the command line and corrupts commands that
-    /// contain spaces or quoted paths. The extra quote pair around the command is required by
-    /// cmd.exe when the command starts with a quoted executable path.
+    /// contain spaces or quoted paths.
     /// </remarks>
-    private static string BuildWinRmScript(string hostname, string command) =>
+    private static string BuildWinRmScript(string hostname, string executable, string arguments) =>
         $$"""
         $ErrorActionPreference = 'Stop'
         $sessionOption = New-PSSessionOption -OpenTimeout 20000 -OperationTimeout 0 -CancelTimeout 10000
         try {
             $result = Invoke-Command -ComputerName '{{EscapeSingleQuotes(hostname)}}' -SessionOption $sessionOption -ScriptBlock {
-                param($remoteCommand)
+                param($remoteExecutable, $remoteArguments)
                 $ErrorActionPreference = 'Continue'
                 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
-                $startInfo.FileName = $env:ComSpec
-                $startInfo.Arguments = '/d /s /c "' + $remoteCommand + '"'
+                $startInfo.FileName = $remoteExecutable
+                $startInfo.Arguments = $remoteArguments
                 $startInfo.RedirectStandardOutput = $true
                 $startInfo.RedirectStandardError = $true
                 $startInfo.UseShellExecute = $false
@@ -116,7 +143,7 @@ public class RemoteCommandRunner
                 $stderrTask = $process.StandardError.ReadToEndAsync()
                 $process.WaitForExit()
                 [pscustomobject]@{ Output = $stdoutTask.Result + $stderrTask.Result; ExitCode = $process.ExitCode }
-            } -ArgumentList '{{EscapeSingleQuotes(command)}}'
+            } -ArgumentList '{{EscapeSingleQuotes(executable)}}', '{{EscapeSingleQuotes(arguments)}}'
         }
         catch [System.Management.Automation.Remoting.PSRemotingTransportException] {
             Write-Output '{{TransportFailureMarker}}'
