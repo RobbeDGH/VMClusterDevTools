@@ -32,12 +32,16 @@ public partial class UpgradeView : UserControl
     private static readonly Regex s_stepEnd = new(
         @"Completed\s+step\s+'([^']+)'",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex s_actionStart = new(
+        @"(?:\[stdout\]\s*)?Checking\s+action:\s*(.+)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private sealed record UpgradeOption(string DisplayName, string DirectoryName)
     {
         public override string ToString() => DisplayName;
     }
-    private sealed record Step(string Name, DateTime Start, DateTime? End);
+    private sealed record Step(string Name, DateTime Start, DateTime? End, List<CustomAction> Actions);
+    private sealed record CustomAction(string Name, DateTime Start, DateTime? End);
     private sealed record Phase(string Name, DateTime Start, DateTime? End, List<Step> Steps);
     private sealed record NodeTimeline(string NodeName, List<Phase> Phases);
 
@@ -194,7 +198,23 @@ public partial class UpgradeView : UserControl
             if (stepStart.Success)
             {
                 var phase = phases.LastOrDefault(item => item.End is null);
-                phase?.Steps.Add(new Step(stepStart.Groups[1].Value, timestamp, null));
+                phase?.Steps.Add(new Step(stepStart.Groups[1].Value, timestamp, null, []));
+                continue;
+            }
+
+            var actionStart = s_actionStart.Match(fields[3]);
+            if (actionStart.Success)
+            {
+                var phase = phases.LastOrDefault(item => item.End is null);
+                var step = phase?.Steps.LastOrDefault(item =>
+                    item.End is null &&
+                    item.Name.Contains("Execute upgrade actions", StringComparison.OrdinalIgnoreCase));
+                if (step is not null)
+                {
+                    CloseOpenAction(step, timestamp);
+                    step.Actions.Add(new CustomAction(actionStart.Groups[1].Value.Trim(), timestamp, null));
+                }
+
                 continue;
             }
 
@@ -210,7 +230,9 @@ public partial class UpgradeView : UserControl
                         if (phase.Steps[stepIndex].End is null &&
                             string.Equals(phase.Steps[stepIndex].Name, stepEnd.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
                         {
-                            phase.Steps[stepIndex] = phase.Steps[stepIndex] with { End = timestamp };
+                            var step = phase.Steps[stepIndex];
+                            CloseOpenAction(step, timestamp);
+                            phase.Steps[stepIndex] = step with { End = timestamp };
                             matched = true;
                             break;
                         }
@@ -239,6 +261,18 @@ public partial class UpgradeView : UserControl
         }
 
         return phases;
+    }
+
+    private static void CloseOpenAction(Step step, DateTime end)
+    {
+        for (var i = step.Actions.Count - 1; i >= 0; i--)
+        {
+            if (step.Actions[i].End is null)
+            {
+                step.Actions[i] = step.Actions[i] with { End = end };
+                return;
+            }
+        }
     }
 
     private void RenderTimelines(List<NodeTimeline> timelines)
@@ -361,6 +395,34 @@ public partial class UpgradeView : UserControl
                             AddStepText($"{step.Name} ({stepDurationText})", stepX * _zoom, stepY,
                                 stepRenderedWidth, GetStepBrush(stepIndex));
                         }
+
+                        for (var actionIndex = 0; actionIndex < step.Actions.Count; actionIndex++)
+                        {
+                            var action = step.Actions[actionIndex];
+                            var actionEnd = action.End ?? step.End ?? action.Start.AddSeconds(1);
+                            var actionWidth = Math.Max(2, (actionEnd - action.Start).TotalSeconds * scale);
+                            var actionX = (action.Start - start).TotalSeconds * scale;
+                            var actionY = stepY + 19;
+                            var actionBar = new Rectangle
+                            {
+                                Width = actionWidth,
+                                Height = 12,
+                                RadiusX = 2,
+                                RadiusY = 2,
+                                Fill = (Brush)FindResource("Surface3Brush"),
+                                ToolTip = $"{action.Name}\n{action.Start:yyyy-MM-dd HH:mm:ss.fff} - {actionEnd:yyyy-MM-dd HH:mm:ss.fff}",
+                            };
+                            Canvas.SetLeft(actionBar, actionX);
+                            Canvas.SetTop(actionBar, actionY);
+                            TimelineCanvas.Children.Add(actionBar);
+
+                            var actionRenderedWidth = actionWidth * _zoom;
+                            if (actionRenderedWidth >= 14)
+                            {
+                                AddActionText(action.Name, actionX * _zoom, actionY,
+                                    actionRenderedWidth);
+                            }
+                        }
                     }
                 }
             }
@@ -383,7 +445,10 @@ public partial class UpgradeView : UserControl
             .Select(phase => AssignStepLanes(phase.Steps).DefaultIfEmpty(-1).Max() + 1)
             .DefaultIfEmpty(0)
             .Max();
-        return 82 + laneCount * 22;
+        var actionRows = timeline.Phases
+            .SelectMany(phase => phase.Steps)
+            .Count(step => step.Actions.Count > 0);
+        return 82 + laneCount * 22 + actionRows * 16;
     }
 
     private static List<int> AssignStepLanes(List<Step> steps)
@@ -499,6 +564,30 @@ public partial class UpgradeView : UserControl
             Text = text,
             FontSize = 9,
             Foreground = (Brush)FindResource("AccentFgBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Canvas.SetLeft(container, left);
+        Canvas.SetTop(container, top);
+        TimelineTextCanvas.Children.Add(container);
+    }
+
+    private void AddActionText(string text, double left, double top, double width)
+    {
+        var container = new Border
+        {
+            Width = width,
+            Height = 12,
+            Padding = new Thickness(3, 0, 3, 0),
+            Background = (Brush)FindResource("Surface3Brush"),
+            ClipToBounds = true,
+        };
+        container.Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 8,
+            Foreground = (Brush)FindResource("TextBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center,
