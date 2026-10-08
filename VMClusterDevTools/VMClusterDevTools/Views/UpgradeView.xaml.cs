@@ -36,13 +36,25 @@ public partial class UpgradeView : UserControl
     private static readonly Regex s_actionStart = new(
         @"(?:\[stdout\]\s*)?Checking\s+action:\s*(.+)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex s_serviceStart = new(
+        @"(?:Disabling|Stopping)\s+service:\s*(.+)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex s_serviceEnd = new(
+        @"Service\s+stopped:\s*(.+)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private sealed record UpgradeOption(string DisplayName, string DirectoryName)
     {
         public override string ToString() => DisplayName;
     }
-    private sealed record Step(string Name, DateTime Start, DateTime? End, List<CustomAction> Actions);
+    private sealed record Step(
+        string Name,
+        DateTime Start,
+        DateTime? End,
+        List<CustomAction> Actions,
+        List<ServiceOperation> Services);
     private sealed record CustomAction(string Name, DateTime Start, DateTime? End);
+    private sealed record ServiceOperation(string Name, DateTime Start, DateTime? End);
     private sealed record Phase(string Name, DateTime Start, DateTime? End, List<Step> Steps);
     private sealed record NodeTimeline(string NodeName, string? ProgressLogPath, List<Phase> Phases);
 
@@ -199,7 +211,7 @@ public partial class UpgradeView : UserControl
             if (stepStart.Success)
             {
                 var phase = phases.LastOrDefault(item => item.End is null);
-                phase?.Steps.Add(new Step(stepStart.Groups[1].Value, timestamp, null, []));
+                phase?.Steps.Add(new Step(stepStart.Groups[1].Value, timestamp, null, [], []));
                 continue;
             }
 
@@ -219,6 +231,31 @@ public partial class UpgradeView : UserControl
                 continue;
             }
 
+            var serviceStart = s_serviceStart.Match(fields[3]);
+            if (serviceStart.Success)
+            {
+                var step = phases.LastOrDefault(item => item.End is null)?.Steps.LastOrDefault(item => item.End is null);
+                if (step is not null &&
+                    !step.Services.Any(service =>
+                        service.End is null &&
+                        string.Equals(service.Name, serviceStart.Groups[1].Value.Trim(), StringComparison.OrdinalIgnoreCase)))
+                {
+                    step.Services.Add(new ServiceOperation(serviceStart.Groups[1].Value.Trim(), timestamp, null));
+                }
+
+                continue;
+            }
+
+            var serviceEnd = s_serviceEnd.Match(fields[3]);
+            if (serviceEnd.Success)
+            {
+                var step = phases.LastOrDefault(item => item.End is null)?.Steps.LastOrDefault(item => item.End is null);
+                if (step is not null)
+                    CloseOpenService(step, serviceEnd.Groups[1].Value.Trim(), timestamp);
+
+                continue;
+            }
+
             var stepEnd = s_stepEnd.Match(fields[3]);
             if (stepEnd.Success)
             {
@@ -233,6 +270,7 @@ public partial class UpgradeView : UserControl
                         {
                             var step = phase.Steps[stepIndex];
                             CloseOpenAction(step, timestamp);
+                            CloseOpenServices(step, timestamp);
                             phase.Steps[stepIndex] = step with { End = timestamp };
                             matched = true;
                             break;
@@ -273,6 +311,28 @@ public partial class UpgradeView : UserControl
                 step.Actions[i] = step.Actions[i] with { End = end };
                 return;
             }
+        }
+    }
+
+    private static void CloseOpenService(Step step, string name, DateTime end)
+    {
+        for (var i = step.Services.Count - 1; i >= 0; i--)
+        {
+            if (step.Services[i].End is null &&
+                string.Equals(step.Services[i].Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                step.Services[i] = step.Services[i] with { End = end };
+                return;
+            }
+        }
+    }
+
+    private static void CloseOpenServices(Step step, DateTime end)
+    {
+        for (var i = 0; i < step.Services.Count; i++)
+        {
+            if (step.Services[i].End is null)
+                step.Services[i] = step.Services[i] with { End = end };
         }
     }
 
@@ -428,6 +488,30 @@ public partial class UpgradeView : UserControl
                                     actionRenderedWidth);
                             }
                         }
+
+                        var serviceY = stepY + 19 + step.Actions.Count * 16;
+                        foreach (var service in step.Services)
+                        {
+                            var serviceEnd = service.End ?? step.End ?? service.Start.AddSeconds(1);
+                            var serviceWidth = Math.Max(2, (serviceEnd - service.Start).TotalSeconds * scale);
+                            var serviceX = (service.Start - start).TotalSeconds * scale;
+                            var serviceBar = new Rectangle
+                            {
+                                Width = serviceWidth,
+                                Height = 12,
+                                RadiusX = 2,
+                                RadiusY = 2,
+                                Fill = (Brush)FindResource("GreenBrush"),
+                                ToolTip = $"{service.Name}\n{service.Start:yyyy-MM-dd HH:mm:ss.fff} - {serviceEnd:yyyy-MM-dd HH:mm:ss.fff}",
+                            };
+                            Canvas.SetLeft(serviceBar, serviceX);
+                            Canvas.SetTop(serviceBar, serviceY);
+                            TimelineCanvas.Children.Add(serviceBar);
+
+                            var serviceRenderedWidth = serviceWidth * _zoom;
+                            if (serviceRenderedWidth >= 14)
+                                AddServiceText(service.Name, serviceX * _zoom, serviceY, serviceRenderedWidth);
+                        }
                     }
                 }
             }
@@ -453,7 +537,10 @@ public partial class UpgradeView : UserControl
         var actionRows = timeline.Phases
             .SelectMany(phase => phase.Steps)
             .Count(step => step.Actions.Count > 0);
-        return 82 + laneCount * 22 + actionRows * 16;
+        var serviceRows = timeline.Phases
+            .SelectMany(phase => phase.Steps)
+            .Count(step => step.Services.Count > 0);
+        return 82 + laneCount * 22 + (actionRows + serviceRows) * 16;
     }
 
     private static List<int> AssignStepLanes(List<Step> steps)
@@ -593,6 +680,30 @@ public partial class UpgradeView : UserControl
             Text = text,
             FontSize = 8,
             Foreground = (Brush)FindResource("TextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Canvas.SetLeft(container, left);
+        Canvas.SetTop(container, top);
+        TimelineTextCanvas.Children.Add(container);
+    }
+
+    private void AddServiceText(string text, double left, double top, double width)
+    {
+        var container = new Border
+        {
+            Width = width,
+            Height = 12,
+            Padding = new Thickness(3, 0, 3, 0),
+            Background = (Brush)FindResource("GreenBrush"),
+            ClipToBounds = true,
+        };
+        container.Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 8,
+            Foreground = (Brush)FindResource("AccentFgBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center,
