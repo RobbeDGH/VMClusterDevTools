@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:VMClusterDevTools"
         xmlns:views="clr-namespace:VMClusterDevTools.Views"
         mc:Ignorable="d"
-        Title="VM Cluster DevKit" Height="900" Width="1200" Icon="app.png"
+        Title="Cluster DevKit" Height="900" Width="1200" Icon="app.png"
         Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}"
         SourceInitialized="Window_SourceInitialized">
 
