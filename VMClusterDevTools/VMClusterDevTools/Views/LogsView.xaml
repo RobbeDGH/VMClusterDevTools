@@ -89,6 +89,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="LogPreviewTitle" Grid.Column="0"
                                    Foreground="{DynamicResource TextBrush}"
@@ -108,26 +109,72 @@
                                             BorderBrush="{TemplateBinding BorderBrush}"
                                             BorderThickness="{TemplateBinding BorderThickness}"
                                             CornerRadius="4" Padding="{TemplateBinding Padding}">
-                                        <ScrollViewer x:Name="PART_ContentHost"/>
+                                        <Grid>
+                                            <ScrollViewer x:Name="PART_ContentHost"/>
+                                            <TextBlock x:Name="Watermark"
+                                                       Text="Filter text..."
+                                                       Foreground="{DynamicResource SubtextBrush}"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False"
+                                                       Visibility="Collapsed"/>
+                                        </Grid>
                                     </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </TextBox.Template>
                         </TextBox>
-                        <Button x:Name="BtnToggleFilters" Grid.Column="3"
+                        <TextBox x:Name="LogHighlightBox" Grid.Column="3"
+                                 Width="160" Margin="0,0,8,0"
+                                 VerticalAlignment="Center" Visibility="Collapsed"
+                                 Foreground="{DynamicResource TextBrush}"
+                                 Background="{DynamicResource SurfaceBrush}"
+                                 BorderBrush="{DynamicResource AccentBrush}"
+                                 BorderThickness="1" Padding="8,4" FontSize="11"
+                                 ToolTip="Highlight text (case-insensitive)"
+                                 TextChanged="LogHighlightBox_TextChanged">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <Border Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <ScrollViewer x:Name="PART_ContentHost"/>
+                                            <TextBlock x:Name="Watermark"
+                                                       Text="Highlight text..."
+                                                       Foreground="{DynamicResource SubtextBrush}"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False"
+                                                       Visibility="Collapsed"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
+                        <Button x:Name="BtnToggleFilters" Grid.Column="4"
                                 Content="&#xE71C;" FontFamily="Segoe MDL2 Assets"
                                 Padding="6,2" FontSize="12" Margin="0,0,4,0"
                                 Visibility="Collapsed" Click="BtnToggleFilters_Click"
                                 ToolTip="Toggle filters"/>
-                        <Button x:Name="BtnOpenExternally" Grid.Column="4"
+                        <Button x:Name="BtnOpenExternally" Grid.Column="5"
                                 Content="&#xE8A7;" FontFamily="Segoe MDL2 Assets"
                                 Padding="6,2" FontSize="12" Margin="0,0,4,0"
                                 Click="BtnOpenExternally_Click"
                                 ToolTip="Open in default program"/>
-                        <Button x:Name="BtnOpenOnAllAgents" Grid.Column="5"
+                        <Button x:Name="BtnOpenOnAllAgents" Grid.Column="6"
                                 Content="All" Padding="6,2" FontSize="10" Margin="0,0,4,0"
                                 Click="BtnOpenOnAllAgents_Click"
                                 ToolTip="Open this logfile on all agents in the selected cluster"/>
-                        <Button Grid.Column="6" Content="✕"
+                        <Button Grid.Column="7" Content="✕"
                                 Padding="6,2" FontSize="10" Click="LogPreviewClose_Click"/>
                     </Grid>
                     <!-- Filter bar — only shown for SL-format log files -->

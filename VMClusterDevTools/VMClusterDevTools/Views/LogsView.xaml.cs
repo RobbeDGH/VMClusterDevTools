@@ -408,6 +408,8 @@ public partial class LogsView : UserControl
             LogPreviewBorder.Visibility = Visibility.Visible;
             LogSearchBox.Visibility = Visibility.Visible;
             LogSearchBox.Text = "";
+            LogHighlightBox.Visibility = Visibility.Visible;
+            LogHighlightBox.Text = "";
             _activeFilters.Clear();
 
             if (isSLLogFile)
@@ -554,10 +556,12 @@ public partial class LogsView : UserControl
         {
             var text = BuildDisplayLine(entry);
             var brush = GetLogLevelBrush(entry.Level);
-            doc.Blocks.Add(new Paragraph(new Run(text) { Foreground = brush })
+            var paragraph = new Paragraph
             {
                 Margin = new Thickness(0),
-            });
+            };
+            AddHighlightedText(paragraph, text, brush);
+            doc.Blocks.Add(paragraph);
         }
 
         UpdateLogPreviewTitle(_parsedSLEntries.Count, string.IsNullOrEmpty(search) ? null : visible.Count);
@@ -595,6 +599,38 @@ public partial class LogsView : UserControl
         "DBG" => (Brush)FindResource("SubtextBrush"),
         _ => (Brush)FindResource("TextBrush"),
     };
+
+    private void AddHighlightedText(Paragraph paragraph, string text, Brush foreground)
+    {
+        var highlight = LogHighlightBox.Text.Trim();
+        if (string.IsNullOrEmpty(highlight))
+        {
+            paragraph.Inlines.Add(new Run(text) { Foreground = foreground });
+            return;
+        }
+
+        var startIndex = 0;
+        while (startIndex < text.Length)
+        {
+            var matchIndex = text.IndexOf(highlight, startIndex, StringComparison.OrdinalIgnoreCase);
+            if (matchIndex < 0)
+            {
+                paragraph.Inlines.Add(new Run(text[startIndex..]) { Foreground = foreground });
+                break;
+            }
+
+            if (matchIndex > startIndex)
+                paragraph.Inlines.Add(new Run(text[startIndex..matchIndex]) { Foreground = foreground });
+
+            paragraph.Inlines.Add(new Run(text.Substring(matchIndex, highlight.Length))
+            {
+                Background = (Brush)FindResource("AccentBrush"),
+                Foreground = (Brush)FindResource("AccentFgBrush"),
+                FontWeight = FontWeights.SemiBold,
+            });
+            startIndex = matchIndex + highlight.Length;
+        }
+    }
 
     private void SetAllFilterChips(bool isChecked)
     {
@@ -710,6 +746,16 @@ public partial class LogsView : UserControl
 
     private void LogSearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        ScheduleLogPreviewRender();
+    }
+
+    private void LogHighlightBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ScheduleLogPreviewRender();
+    }
+
+    private void ScheduleLogPreviewRender()
+    {
         // Debounce: restart the timer on every keystroke so the actual search only runs
         // once typing pauses, avoiding a re-search on every single character for large logs.
         _searchDebounceTimer.Stop();
@@ -740,10 +786,18 @@ public partial class LogsView : UserControl
             ? _plainLogLines
             : _plainLogLines.Where(l => l.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        doc.Blocks.Add(new Paragraph(new Run(string.Join(Environment.NewLine, lines)))
+        var paragraph = new Paragraph
         {
             Margin = new Thickness(0),
-        });
+        };
+        foreach (var (line, index) in lines.Select((line, index) => (line, index)))
+        {
+            AddHighlightedText(paragraph, line, (Brush)FindResource("TextBrush"));
+            if (index < lines.Count - 1)
+                paragraph.Inlines.Add(new LineBreak());
+        }
+
+        doc.Blocks.Add(paragraph);
 
         UpdateLogPreviewTitle(_plainLogLines.Count, string.IsNullOrEmpty(search) ? null : lines.Count);
         LogPreviewText.ScrollToEnd();
@@ -925,6 +979,8 @@ public partial class LogsView : UserControl
         BtnToggleFilters.Visibility = Visibility.Collapsed;
         LogSearchBox.Visibility = Visibility.Collapsed;
         LogSearchBox.Text = "";
+        LogHighlightBox.Visibility = Visibility.Collapsed;
+        LogHighlightBox.Text = "";
         _parsedSLEntries = null;
         _plainLogLines = null;
         _currentLogFilePath = "";
