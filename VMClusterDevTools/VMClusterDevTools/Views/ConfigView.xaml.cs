@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -83,8 +84,19 @@ public partial class ConfigView : UserControl
 
         if (!string.IsNullOrEmpty(text))
         {
-            Clipboard.SetText(text);
-            ShowCopyToast();
+            try
+            {
+                Clipboard.SetText(text);
+                ShowCopyToast();
+            }
+            catch (ExternalException ex)
+            {
+                MessageBox.Show(
+                    $"Could not copy the value because the Windows clipboard is unavailable.\n\n{ex.Message}",
+                    "Copy value",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
 
             if (e.ClickCount == 2 && row.Key == "Status" && text is not ("Loaded" or "Loading..."))
             {
@@ -226,7 +238,12 @@ public partial class ConfigView : UserControl
             if (child is T match)
                 return match;
 
-            child = VisualTreeHelper.GetParent(child);
+            child = child switch
+            {
+                Visual => VisualTreeHelper.GetParent(child),
+                FrameworkContentElement contentElement => contentElement.Parent,
+                _ => null,
+            };
         }
 
         return null;
