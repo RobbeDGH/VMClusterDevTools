@@ -45,6 +45,7 @@ public partial class LogsView : UserControl
     private const int LogPreviewReadBufferSize = 64 * 1024;
 
     private record LogFileButtonData(string Path, bool IsSLLogFile);
+    private record LogPreviewContent(List<string> Lines, bool IsTruncated);
     private record DiscoveredLogFile(
         string Category,
         string FileName,
@@ -72,6 +73,7 @@ public partial class LogsView : UserControl
     private string _currentLogFileName = "";
     private string _currentLogFilePath = "";
     private string _currentLogFileAgentRelativePath = "";
+    private bool _isLogPreviewTruncated;
     private int _logFileLoadVersion;
     private int _previewLoadVersion;
     public event Action<Cluster?>? ClusterChanged;
@@ -395,16 +397,18 @@ public partial class LogsView : UserControl
 
         try
         {
-            var lines = await Task.Run(() => ReadLogPreviewLines(path));
+            var preview = await Task.Run(() => ReadLogPreviewLines(path));
             if (version != _previewLoadVersion)
                 return;
 
+            var lines = preview.Lines;
             LogPreviewTitle.Text = Path.GetFileName(path);
             _currentLogFileName = Path.GetFileName(path);
             _currentLogFilePath = path;
             _currentLogFileAgentRelativePath = _selectedLogAgent is null
                 ? ""
                 : GetAgentRelativePath(path, _selectedLogAgent.Hostname) ?? "";
+            _isLogPreviewTruncated = preview.IsTruncated;
             BtnOpenExternally.ToolTip = $"Open {_currentLogFileName} in the default program";
             LogPreviewBorder.Visibility = Visibility.Visible;
             LogSearchBox.Visibility = Visibility.Visible;
@@ -445,7 +449,7 @@ public partial class LogsView : UserControl
         }
     }
 
-    private static List<string> ReadLogPreviewLines(string path)
+    private static LogPreviewContent ReadLogPreviewLines(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         var startPosition = FindPreviewStartPosition(fs, LogPreviewLineCount);
@@ -455,7 +459,7 @@ public partial class LogsView : UserControl
         while (reader.ReadLine() is { } line && lines.Count < LogPreviewLineCount)
             lines.Add(line);
 
-        return lines;
+        return new LogPreviewContent(lines, startPosition > 0);
     }
 
     private static long FindPreviewStartPosition(FileStream stream, int maxLines)
@@ -616,9 +620,12 @@ public partial class LogsView : UserControl
     /// <summary>Updates the preview title with the total line count, and — while searching — the number of matching lines.</summary>
     private void UpdateLogPreviewTitle(int totalCount, int? matchingCount)
     {
-        LogPreviewTitle.Text = matchingCount is { } matched
+        var title = matchingCount is { } matched
             ? $"{_currentLogFileName} ({totalCount:N0} lines, {matched:N0} matching)"
             : $"{_currentLogFileName} ({totalCount:N0} lines)";
+        LogPreviewTitle.Text = _isLogPreviewTruncated
+            ? $"{title} - showing latest {LogPreviewLineCount:N0} lines"
+            : title;
     }
 
     private static bool MatchesSearch(SLLogEntry entry, string search)
@@ -1030,6 +1037,7 @@ public partial class LogsView : UserControl
         _plainLogLines = null;
         _currentLogFilePath = "";
         _currentLogFileAgentRelativePath = "";
+        _isLogPreviewTruncated = false;
         _activeFilters.Clear();
         _visibleColumns.Clear();
     }
