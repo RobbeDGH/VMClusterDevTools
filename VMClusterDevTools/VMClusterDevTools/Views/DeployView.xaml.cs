@@ -19,10 +19,10 @@ public partial class DeployView : UserControl
     // Maps agent hostname → its TabItem
     private readonly Dictionary<string, TabItem> _agentTabs = new();
 
-    public static string LastClusterPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-cluster");
-    public static string LastActionsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-actions");
-    public static string LastAgentsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-agents");
-    public static string LastBuildConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-build-config");
+    public static string LastClusterPath => Path.Combine(AppDataPaths.CacheDirectory, ".last-cluster");
+    public static string LastActionsPath => Path.Combine(AppDataPaths.CacheDirectory, ".last-actions");
+    public static string LastAgentsPath => Path.Combine(AppDataPaths.CacheDirectory, ".last-agents");
+    public static string LastBuildConfigPath => Path.Combine(AppDataPaths.CacheDirectory, ".last-build-config");
 
     public event Action<Cluster?>? ClusterChanged;
 

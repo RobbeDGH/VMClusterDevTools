@@ -10,6 +10,7 @@ namespace VMClusterDevTools
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            AppDataPaths.Initialize();
 
             if (ContainsArg(e.Args, "--deploy") || ContainsArg(e.Args, "--validate") || ContainsArg(e.Args, "--help") || ContainsArg(e.Args, "-h"))
             {
@@ -26,12 +27,11 @@ namespace VMClusterDevTools
 
         private async Task RunCliModeAsync(string[] args)
         {
-            var configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
             var runner = new DeployCliRunner(Console.Out);
 
             try
             {
-                var exitCode = await runner.RunAsync(args, configPath, CancellationToken.None);
+                var exitCode = await runner.RunAsync(args, AppDataPaths.ConfigPath, CancellationToken.None);
                 Shutdown(exitCode);
             }
             catch (Exception ex)

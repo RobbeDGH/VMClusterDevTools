@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using VMClusterDevTools.Models;
+using VMClusterDevTools.Services;
 using VMClusterDevTools.Views;
 
 namespace VMClusterDevTools;
@@ -12,8 +13,8 @@ public partial class MainWindow : Window
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
 
-    private static string ConfigPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
-    private static string LastThemePath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".last-theme");
+    private static string ConfigPath => AppDataPaths.ConfigPath;
+    private static string LastThemePath => Path.Combine(AppDataPaths.CacheDirectory, ".last-theme");
 
     private bool _isDarkTheme = true;
 

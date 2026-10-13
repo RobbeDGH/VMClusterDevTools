@@ -25,12 +25,13 @@ VMClusterDevTools/
   VMClusterDevTools/
     MainWindow.xaml / .cs        ← Thin shell: sidebar nav, theme, config load, cluster sync
     App.xaml / .cs
-    appsettings.json             ← Runtime config (Clusters, Actions, PsExecPath)
+    appsettings.json             ← First-run runtime-config template
     Models/
       ClusterConfig.cs           ← ALL model types (AppConfig, Cluster, Agent, DeployAction,
                                    ActionStep subclasses, AttachProcessConfig)
     Services/
       DeployService.cs           ← Runs deploy steps (file copy, remote commands)
+      AppDataPaths.cs            ← LocalAppData persistence paths and legacy-file migration
       RemoteCommandRunner.cs     ← Remote command execution: WinRM first, PsExec fallback
       ProcessRunner.cs           ← Shared external-process helper (concurrent stdout/stderr drain)
       VisualStudioHelper.cs      ← VS DTE automation for attach
@@ -99,7 +100,8 @@ Both `Dark.xaml` (Catppuccin Mocha) and `Light.xaml` (Catppuccin Latte) define t
 | `ChipCheckedBg` | Toggle chip checked background |
 | `ChipHoverBorder` | Toggle chip hover border |
 
-Theme is toggled at runtime via `ApplyTheme()` in MainWindow. Last theme persisted to `.last-theme` file next to the exe.
+Theme is toggled at runtime via `ApplyTheme()` in MainWindow. Last theme is persisted under
+`%LocalAppData%\VMClusterDevTools\cache\.last-theme`.
 
 ---
 
@@ -136,7 +138,9 @@ AppConfig
 
 `ActionStep` is polymorphic via `ActionStepConverter`. Source/Destination/Command support `{agent}` placeholder resolved at runtime.
 
-Config loaded from `appsettings.json` next to exe. Saved back via `AppConfig.Save()`.
+Config is loaded from and saved to `%LocalAppData%\VMClusterDevTools\appsettings.json`.
+On first launch, `AppDataPaths` copies the executable-folder `appsettings.json` template and legacy
+state files into LocalAppData without overwriting an existing user configuration.
 
 ---
 
@@ -152,7 +156,7 @@ firewall rule group is disabled, that TCP attempt is silently dropped and costs 
 timeout per SCM call, so a trivial command takes ~42s instead of <1s. Diagnose with
 `Get-NetFirewallRule -CimSession <agent> | Where-Object DisplayGroup -eq 'Remote Service Management'`.
 
-Set `UseWinRm: false` in `appsettings.json` to always use PsExec.
+Set `UseWinRm: false` in the LocalAppData `appsettings.json` to always use PsExec.
 
 ---
 
@@ -222,7 +226,7 @@ record SLLogEntry(string Level, string[] Fields, string[] ContinuationLines)
 - Action list (checkboxes) → each `DeployAction` with `Enabled` flag
 - Execute button → `DeployService.RunAsync()` with cancellation support
 - Fires `ClusterChanged` event when cluster selection changes
-- Persists last selections to `.last-cluster`, `.last-actions`, `.last-agents` files next to exe
+- Persists last selections to `%LocalAppData%\VMClusterDevTools\cache`
 
 ---
 
