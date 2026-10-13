@@ -42,6 +42,7 @@ public partial class LogsView : UserControl
     ];
 
     private const int LogPreviewLineCount = 10_000;
+    private const int LogPreviewReadBufferSize = 64 * 1024;
 
     private record LogFileButtonData(string Path, bool IsSLLogFile);
     private record DiscoveredLogFile(
@@ -447,14 +448,57 @@ public partial class LogsView : UserControl
     private static List<string> ReadLogPreviewLines(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var startPosition = FindPreviewStartPosition(fs, LogPreviewLineCount);
+        fs.Seek(startPosition, SeekOrigin.Begin);
         using var reader = new StreamReader(fs);
-        var allLines = new List<string>();
-        while (reader.ReadLine() is { } line)
-            allLines.Add(line);
+        var lines = new List<string>(LogPreviewLineCount);
+        while (reader.ReadLine() is { } line && lines.Count < LogPreviewLineCount)
+            lines.Add(line);
 
-        return allLines.Count > LogPreviewLineCount
-            ? allLines.Skip(allLines.Count - LogPreviewLineCount).ToList()
-            : allLines;
+        return lines;
+    }
+
+    private static long FindPreviewStartPosition(FileStream stream, int maxLines)
+    {
+        if (stream.Length == 0 || HasUtf16ByteOrderMark(stream))
+            return 0;
+
+        var buffer = new byte[LogPreviewReadBufferSize];
+        var requiredLineFeeds = maxLines;
+        stream.Seek(-1, SeekOrigin.End);
+        if (stream.ReadByte() == '\n')
+            requiredLineFeeds++;
+
+        var position = stream.Length;
+        while (position > 0)
+        {
+            var bytesToRead = (int)Math.Min(buffer.Length, position);
+            position -= bytesToRead;
+            stream.Seek(position, SeekOrigin.Begin);
+            var bytesRead = stream.Read(buffer, 0, bytesToRead);
+
+            for (var i = bytesRead - 1; i >= 0; i--)
+            {
+                if (buffer[i] != '\n' || --requiredLineFeeds > 0)
+                    continue;
+
+                return position + i + 1;
+            }
+        }
+
+        return 0;
+    }
+
+    private static bool HasUtf16ByteOrderMark(FileStream stream)
+    {
+        if (stream.Length < 2)
+            return false;
+
+        stream.Seek(0, SeekOrigin.Begin);
+        var firstByte = stream.ReadByte();
+        var secondByte = stream.ReadByte();
+        return (firstByte == 0xff && secondByte == 0xfe) ||
+            (firstByte == 0xfe && secondByte == 0xff);
     }
 
     private void ScrollPreviewToEndAfterRender()
@@ -552,17 +596,18 @@ public partial class LogsView : UserControl
             .Where(e => MatchesSearch(e, search))
             .ToList();
 
+        var paragraph = new Paragraph
+        {
+            Margin = new Thickness(0),
+        };
         foreach (var entry in visible)
         {
-            var text = BuildDisplayLine(entry);
-            var brush = GetLogLevelBrush(entry.Level);
-            var paragraph = new Paragraph
-            {
-                Margin = new Thickness(0),
-            };
-            AddHighlightedText(paragraph, text, brush);
-            doc.Blocks.Add(paragraph);
+            AddHighlightedText(
+                paragraph,
+                $"{BuildDisplayLine(entry)}{Environment.NewLine}",
+                GetLogLevelBrush(entry.Level));
         }
+        doc.Blocks.Add(paragraph);
 
         UpdateLogPreviewTitle(_parsedSLEntries.Count, string.IsNullOrEmpty(search) ? null : visible.Count);
         LogPreviewText.ScrollToEnd();
