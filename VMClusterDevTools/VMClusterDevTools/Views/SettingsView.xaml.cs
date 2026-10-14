@@ -90,7 +90,12 @@ public partial class SettingsView : UserControl
     private Cluster? SelectedCluster => ClusterList.SelectedItem as Cluster;
 
     private void ClusterList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => UpdateAgentPanel();
+    {
+        if (!_isValidatingCluster)
+            HideValidationResults();
+
+        UpdateAgentPanel();
+    }
 
     private void UpdateAgentPanel()
     {
@@ -119,6 +124,10 @@ public partial class SettingsView : UserControl
 
         _isValidatingCluster = true;
         BtnValidateCluster.IsEnabled = false;
+        ValidationResultsSplitterRow.Height = new GridLength(6);
+        ValidationResultsRow.Height = new GridLength(1, GridUnitType.Star);
+        ValidationResultsSplitter.Visibility = Visibility.Visible;
+        ValidationResults.Visibility = Visibility.Visible;
         _validationResults.Clear();
         foreach (var agent in cluster.Agents)
             _validationResults.Add(new ValidationResultRow(agent.Hostname, "Checking...", null, "Checking...", null, "", ""));
@@ -184,6 +193,16 @@ public partial class SettingsView : UserControl
                 _ => "",
             },
             details);
+    }
+
+    private void HideValidationResults()
+    {
+        ValidationResultsSplitterRow.Height = new GridLength(0);
+        ValidationResultsRow.Height = new GridLength(0);
+        ValidationResultsSplitter.Visibility = Visibility.Collapsed;
+        ValidationResults.Visibility = Visibility.Collapsed;
+        _validationResults.Clear();
+        ValidationStatus.Text = "";
     }
 
     private sealed record ValidationResultRow(

@@ -223,8 +223,8 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="2*"/>
-                            <RowDefinition Height="6"/>
-                            <RowDefinition Height="*"/>
+                            <RowDefinition x:Name="ValidationResultsSplitterRow" Height="0"/>
+                            <RowDefinition x:Name="ValidationResultsRow" Height="0"/>
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
@@ -255,8 +255,10 @@
                             </StackPanel>
                         </Grid>
 
-                        <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch"
-                                      Background="Transparent" Cursor="SizeNS"/>
+                        <GridSplitter x:Name="ValidationResultsSplitter" Grid.Row="2" Height="6"
+                                      HorizontalAlignment="Stretch"
+                                      Background="Transparent" Cursor="SizeNS"
+                                      Visibility="Collapsed"/>
 
                         <DataGrid x:Name="ValidationResults" Grid.Row="3" Margin="0,4,0,0"
                                   AutoGenerateColumns="False" CanUserAddRows="False"
@@ -267,7 +269,8 @@
                                   Foreground="{DynamicResource TextBrush}"
                                   BorderBrush="{DynamicResource Surface2Brush}"
                                   BorderThickness="1"
-                                  GridLinesVisibility="Horizontal">
+                                  GridLinesVisibility="Horizontal"
+                                  Visibility="Collapsed">
                             <DataGrid.Resources>
                                 <Style TargetType="{x:Type DataGridColumnHeader}">
                                     <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
