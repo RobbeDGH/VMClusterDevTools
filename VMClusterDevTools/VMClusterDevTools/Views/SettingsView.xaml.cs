@@ -333,6 +333,7 @@ public partial class SettingsView : UserControl
             PanelCommand.Visibility = Visibility.Collapsed;
             TxtNoStep.Visibility = Visibility.Collapsed;
             TxtStepName.IsEnabled = false;
+            TxtStepType.Text = "";
 
             var step = SelectedStep;
             if (step is null)
@@ -343,6 +344,7 @@ public partial class SettingsView : UserControl
             }
 
             TxtStepName.Text = step.Name;
+            TxtStepType.Text = GetStepTypeDisplayName(step);
             TxtStepName.IsEnabled = true;
 
             switch (step)
@@ -375,6 +377,14 @@ public partial class SettingsView : UserControl
             _suppressStepEvents = false;
         }
     }
+
+    private static string GetStepTypeDisplayName(ActionStep step) => step switch
+    {
+        DirectoryCopyStep => "Directory Copy",
+        FileListCopyStep => "File List Copy",
+        RemoteTerminalCommandStep => "Remote Command",
+        _ => step.Type,
+    };
 
     private void TxtStepName_TextChanged(object sender, TextChangedEventArgs e)
     {

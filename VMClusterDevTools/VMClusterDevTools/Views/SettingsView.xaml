@@ -414,6 +414,12 @@
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
+                                            <TextBlock Text="Step type:" Style="{StaticResource LabelStyle}" Width="110"/>
+                                            <TextBlock x:Name="TxtStepType"
+                                                       Foreground="{DynamicResource TextBrush}"
+                                                       VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <DockPanel Margin="0,0,0,6">
                                             <TextBlock Text="Step name:" Style="{StaticResource LabelStyle}" Width="110"/>
                                             <TextBox x:Name="TxtStepName" TextChanged="TxtStepName_TextChanged"/>
                                         </DockPanel>
