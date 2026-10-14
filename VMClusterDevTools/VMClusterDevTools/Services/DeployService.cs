@@ -76,11 +76,12 @@ public class DeployService
         Action<AgentSetupValidationResult> onAgentValidated,
         CancellationToken ct = default)
     {
-        foreach (var agent in cluster.Agents)
+        var validationTasks = cluster.Agents.Select(agent => Task.Run(async () =>
         {
-            ct.ThrowIfCancellationRequested();
-            onAgentValidated(await ValidateAgentSetupAsync(agent, ct));
-        }
+            var result = await ValidateAgentSetupAsync(agent, ct);
+            onAgentValidated(result);
+        }, ct));
+        await Task.WhenAll(validationTasks);
     }
 
     private async Task<AgentSetupValidationResult> ValidateAgentSetupAsync(Agent agent, CancellationToken ct)

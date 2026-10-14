@@ -132,8 +132,6 @@ public partial class SettingsView : UserControl
         foreach (var agent in cluster.Agents)
             _validationResults.Add(new ValidationResultRow(agent.Hostname, "Checking...", null, "Checking...", null, "", ""));
 
-        ValidationStatus.Text = "Validating...";
-
         var validationConfig = new AppConfig
         {
             PsExecPath = TxtPsExecPath.Text.Trim(),
@@ -147,19 +145,15 @@ public partial class SettingsView : UserControl
         }
         catch (Exception ex)
         {
-            ValidationStatus.Text = $"Validation failed: {ex.Message}";
+            MessageBox.Show(
+                $"Validation failed: {ex.Message}",
+                "Validate setup",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
             _isValidatingCluster = false;
-            if (string.IsNullOrEmpty(ValidationStatus.Text) || ValidationStatus.Text == "Validating...")
-            {
-                var failedCount = _validationResults.Count(row =>
-                    row.IsAdminShareAccessible == false || row.IsRemoteCommandSuccessful == false);
-                ValidationStatus.Text = failedCount == 0
-                    ? "Validation completed"
-                    : $"{failedCount} node(s) failed";
-            }
             UpdateAgentPanel();
         }
     }
@@ -202,7 +196,6 @@ public partial class SettingsView : UserControl
         ValidationResultsSplitter.Visibility = Visibility.Collapsed;
         ValidationResults.Visibility = Visibility.Collapsed;
         _validationResults.Clear();
-        ValidationStatus.Text = "";
     }
 
     private sealed record ValidationResultRow(

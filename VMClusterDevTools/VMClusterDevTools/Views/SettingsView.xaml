@@ -232,9 +232,6 @@
                                     DockPanel.Dock="Right" Margin="8,0,0,0"
                                     Click="BtnValidateCluster_Click"
                                     ToolTip="Check C$ access and remote command execution for every node"/>
-                            <TextBlock x:Name="ValidationStatus" DockPanel.Dock="Right"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource SubtextBrush}"/>
                             <TextBlock Text="Name:" Style="{StaticResource LabelStyle}"/>
                             <TextBox x:Name="TxtClusterName" TextChanged="TxtClusterName_TextChanged"/>
                         </DockPanel>
