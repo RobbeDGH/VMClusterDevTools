@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -18,6 +19,7 @@ public partial class SettingsView : UserControl
 
     private readonly List<Cluster> _clusters;
     private readonly List<DeployAction> _actions;
+    private readonly ObservableCollection<ValidationResultRow> _validationResults = [];
     private bool _suppressStepEvents;
     private bool _isValidatingCluster;
 
@@ -45,6 +47,7 @@ public partial class SettingsView : UserControl
         TxtPsExecPath.Text = config.PsExecPath;
         ClusterList.ItemsSource = _clusters;
         ActionList.ItemsSource = _actions;
+        ValidationResults.ItemsSource = _validationResults;
         if (_clusters.Count > 0)
             ClusterList.SelectedIndex = 0;
         UpdateAgentPanel();
@@ -116,42 +119,81 @@ public partial class SettingsView : UserControl
 
         _isValidatingCluster = true;
         BtnValidateCluster.IsEnabled = false;
-        ValidationOutput.Clear();
-        AppendValidationOutput($"=== Validating {cluster.Name} ===");
+        _validationResults.Clear();
+        foreach (var agent in cluster.Agents)
+            _validationResults.Add(new ValidationResultRow(agent.Hostname, "Checking...", null, "Checking...", null, "", ""));
+
+        ValidationStatus.Text = "Validating...";
 
         var validationConfig = new AppConfig
         {
             PsExecPath = TxtPsExecPath.Text.Trim(),
             UseWinRm = _config.UseWinRm,
         };
-        var service = new DeployService(validationConfig, _ => AppendValidationOutput);
+        var service = new DeployService(validationConfig, _ => _ => { });
 
         try
         {
-            await Task.Run(() => service.ValidateAsync(cluster));
+            await Task.Run(() => service.ValidateClusterSetupAsync(cluster, UpdateValidationResult));
         }
         catch (Exception ex)
         {
-            AppendValidationOutput($"Validation failed: {ex.Message}");
+            ValidationStatus.Text = $"Validation failed: {ex.Message}";
         }
         finally
         {
             _isValidatingCluster = false;
+            if (string.IsNullOrEmpty(ValidationStatus.Text) || ValidationStatus.Text == "Validating...")
+            {
+                var failedCount = _validationResults.Count(row =>
+                    row.IsAdminShareAccessible == false || row.IsRemoteCommandSuccessful == false);
+                ValidationStatus.Text = failedCount == 0
+                    ? "Validation completed"
+                    : $"{failedCount} node(s) failed";
+            }
             UpdateAgentPanel();
         }
     }
 
-    private void AppendValidationOutput(string message)
+    private void UpdateValidationResult(AgentSetupValidationResult result)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.Invoke(() => AppendValidationOutput(message));
+            Dispatcher.Invoke(() => UpdateValidationResult(result));
             return;
         }
 
-        ValidationOutput.AppendText($"{message}{Environment.NewLine}");
-        ValidationOutput.ScrollToEnd();
+        var index = _validationResults
+            .Select((row, index) => (row, index))
+            .FirstOrDefault(item => string.Equals(item.row.AgentName, result.AgentName, StringComparison.OrdinalIgnoreCase))
+            .index;
+        var details = string.Join(
+            " ",
+            new[] { result.AdminShareMessage, result.RemoteCommandMessage }
+                .Where(message => !string.IsNullOrWhiteSpace(message)));
+        _validationResults[index] = new ValidationResultRow(
+            result.AgentName,
+            result.IsAdminShareAccessible ? "Accessible" : "Unavailable",
+            result.IsAdminShareAccessible,
+            result.IsRemoteCommandSuccessful ? "OK" : "Failed",
+            result.IsRemoteCommandSuccessful,
+            result.RemoteTransport switch
+            {
+                RemoteTransport.WinRm => "WinRM",
+                RemoteTransport.PsExec => "PsExec",
+                _ => "",
+            },
+            details);
     }
+
+    private sealed record ValidationResultRow(
+        string AgentName,
+        string AdminShareStatus,
+        bool? IsAdminShareAccessible,
+        string RemoteCommandStatus,
+        bool? IsRemoteCommandSuccessful,
+        string Transport,
+        string Details);
 
     private void TxtClusterName_TextChanged(object sender, TextChangedEventArgs e)
     {

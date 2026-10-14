@@ -232,6 +232,9 @@
                                     DockPanel.Dock="Right" Margin="8,0,0,0"
                                     Click="BtnValidateCluster_Click"
                                     ToolTip="Check C$ access and remote command execution for every node"/>
+                            <TextBlock x:Name="ValidationStatus" DockPanel.Dock="Right"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
                             <TextBlock Text="Name:" Style="{StaticResource LabelStyle}"/>
                             <TextBox x:Name="TxtClusterName" TextChanged="TxtClusterName_TextChanged"/>
                         </DockPanel>
@@ -255,11 +258,88 @@
                         <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch"
                                       Background="Transparent" Cursor="SizeNS"/>
 
-                        <TextBox x:Name="ValidationOutput" Grid.Row="3" Margin="0,4,0,0"
-                                 IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                 FontFamily="Cascadia Mono,Consolas" FontSize="11"
-                                 ToolTip="Cluster validation results"/>
+                        <DataGrid x:Name="ValidationResults" Grid.Row="3" Margin="0,4,0,0"
+                                  AutoGenerateColumns="False" CanUserAddRows="False"
+                                  CanUserDeleteRows="False" CanUserResizeRows="False"
+                                  CanUserSortColumns="False" IsReadOnly="True"
+                                  HeadersVisibility="Column"
+                                  Background="{DynamicResource SurfaceBrush}"
+                                  Foreground="{DynamicResource TextBrush}"
+                                  BorderBrush="{DynamicResource Surface2Brush}"
+                                  BorderThickness="1"
+                                  GridLinesVisibility="Horizontal">
+                            <DataGrid.Resources>
+                                <Style TargetType="{x:Type DataGridColumnHeader}">
+                                    <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Surface3Brush}"/>
+                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                    <Setter Property="Padding" Value="6,4"/>
+                                </Style>
+                                <Style TargetType="{x:Type DataGridCell}">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
+                                    <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                                    <Setter Property="Padding" Value="6,4"/>
+                                </Style>
+                                <Style TargetType="{x:Type DataGridRow}">
+                                    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
+                                    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                </Style>
+                            </DataGrid.Resources>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Node" Binding="{Binding AgentName}" Width="*"/>
+                                <DataGridTemplateColumn Header="C$" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding AdminShareStatus}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAdminShareAccessible}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource GreenBrush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsAdminShareAccessible}" Value="False">
+                                                                <Setter Property="Foreground" Value="{DynamicResource RedBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Remote command" Width="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding RemoteCommandStatus}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRemoteCommandSuccessful}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource GreenBrush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsRemoteCommandSuccessful}" Value="False">
+                                                                <Setter Property="Foreground" Value="{DynamicResource RedBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Transport" Binding="{Binding Transport}" Width="90"/>
+                                <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="2*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
                     </Grid>
                 </Grid>
             </TabItem>

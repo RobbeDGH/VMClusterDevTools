@@ -5,6 +5,15 @@ using VMClusterDevTools.Models;
 
 namespace VMClusterDevTools.Services;
 
+public sealed record AgentSetupValidationResult(
+    string AgentName,
+    bool IsAdminShareAccessible,
+    string AdminShareMessage,
+    bool IsRemoteCommandSuccessful,
+    RemoteTransport? RemoteTransport,
+    string RemoteCommandMessage,
+    bool IsSlowPsExec);
+
 public class DeployService
 {
     private readonly AppConfig _appConfig;
@@ -55,47 +64,92 @@ public class DeployService
 
         foreach (var agent in cluster.Agents)
         {
-            var agentLog = _logFactory(agent);
-            agentLog($"Checking agent '{agent.Hostname}' ...");
-
-            var adminShare = $@"\\{agent.Hostname}\c$";
-            agentLog($"  Checking access to '{adminShare}' ...");
-            try
-            {
-                if (!Directory.Exists(adminShare))
-                    throw new DirectoryNotFoundException($"The administrative share '{adminShare}' is unavailable.");
-
-                _ = Directory.EnumerateFileSystemEntries(adminShare).Take(1).ToArray();
-                agentLog("    ✔ C$ is accessible.");
-            }
-            catch (Exception ex)
-            {
-                agentLog($"    ✘ C$ access failed: {ex.Message}");
-            }
-
-            agentLog($"  Checking remote command execution on {agent.Hostname} ...");
-            try
-            {
-                var result = await _remoteCommandRunner.RunAsync(agent.Hostname, "cmd /c echo OK", ct);
-                var transport = result.Transport == RemoteTransport.WinRm ? "WinRM" : "PsExec";
-                agentLog(result.ExitCode == 0
-                    ? $"    ✔ Remote execution OK via {transport} ({result.Duration.TotalSeconds:F1}s)."
-                    : $"    ⚠ Remote execution via {transport} returned exit code {result.ExitCode}.");
-
-                if (result.IsSlowPsExec)
-                {
-                    agentLog($"    ⚠ PsExec is slow on this agent. Enable the 'Remote Service Management'");
-                    agentLog($"      firewall rule group to avoid the Service Control Manager RPC timeout:");
-                    agentLog($"      Enable-NetFirewallRule -CimSession {agent.Hostname} -Group \"@FirewallAPI.dll,-29254\"");
-                }
-            }
-            catch (Exception ex)
-            {
-                agentLog($"    ✘ Remote execution failed: {ex.Message}");
-            }
+            var result = await ValidateAgentSetupAsync(agent, ct);
+            LogValidationResult(_logFactory(agent), result);
         }
 
         log("=== Validation complete ===");
+    }
+
+    public async Task ValidateClusterSetupAsync(
+        Cluster cluster,
+        Action<AgentSetupValidationResult> onAgentValidated,
+        CancellationToken ct = default)
+    {
+        foreach (var agent in cluster.Agents)
+        {
+            ct.ThrowIfCancellationRequested();
+            onAgentValidated(await ValidateAgentSetupAsync(agent, ct));
+        }
+    }
+
+    private async Task<AgentSetupValidationResult> ValidateAgentSetupAsync(Agent agent, CancellationToken ct)
+    {
+        var adminShare = $@"\\{agent.Hostname}\c$";
+        var isAdminShareAccessible = false;
+        var adminShareMessage = "";
+        try
+        {
+            if (!Directory.Exists(adminShare))
+                throw new DirectoryNotFoundException($"The administrative share '{adminShare}' is unavailable.");
+
+            _ = Directory.EnumerateFileSystemEntries(adminShare).Take(1).ToArray();
+            isAdminShareAccessible = true;
+            adminShareMessage = "C$ is accessible.";
+        }
+        catch (Exception ex)
+        {
+            adminShareMessage = ex.Message;
+        }
+
+        try
+        {
+            var result = await _remoteCommandRunner.RunAsync(agent.Hostname, "cmd /c echo OK", ct);
+            var transport = result.Transport == RemoteTransport.WinRm ? "WinRM" : "PsExec";
+            var isRemoteCommandSuccessful = result.ExitCode == 0;
+            var remoteCommandMessage = isRemoteCommandSuccessful
+                ? $"Remote command completed via {transport} in {result.Duration.TotalSeconds:F1}s."
+                : $"Remote command via {transport} returned exit code {result.ExitCode}.";
+            return new AgentSetupValidationResult(
+                agent.Hostname,
+                isAdminShareAccessible,
+                adminShareMessage,
+                isRemoteCommandSuccessful,
+                result.Transport,
+                remoteCommandMessage,
+                result.IsSlowPsExec);
+        }
+        catch (Exception ex)
+        {
+            return new AgentSetupValidationResult(
+                agent.Hostname,
+                isAdminShareAccessible,
+                adminShareMessage,
+                false,
+                null,
+                ex.Message,
+                false);
+        }
+    }
+
+    private static void LogValidationResult(Action<string> log, AgentSetupValidationResult result)
+    {
+        log($"Checking agent '{result.AgentName}' ...");
+        log(result.IsAdminShareAccessible
+            ? "  ✔ C$ is accessible."
+            : $"  ✘ C$ access failed: {result.AdminShareMessage}");
+
+        var transport = result.RemoteTransport == RemoteTransport.WinRm ? "WinRM" : "PsExec";
+        log(result.IsRemoteCommandSuccessful
+            ? $"  ✔ {result.RemoteCommandMessage}"
+            : $"  ✘ Remote execution{(result.RemoteTransport is null ? "" : $" via {transport}")} failed: {result.RemoteCommandMessage}");
+
+        if (result.IsSlowPsExec)
+        {
+            log("  ⚠ PsExec is slow on this agent. Enable the 'Remote Service Management'");
+            log("    firewall rule group to avoid the Service Control Manager RPC timeout:");
+            log($"    Enable-NetFirewallRule -CimSession {result.AgentName} -Group \"@FirewallAPI.dll,-29254\"");
+        }
     }
 
     // --- Execute actions ---
