@@ -222,9 +222,9 @@
                     <Grid Grid.Column="2">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="2*"/>
+                            <RowDefinition Height="6"/>
                             <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="100"/>
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
@@ -236,16 +236,26 @@
                             <TextBox x:Name="TxtClusterName" TextChanged="TxtClusterName_TextChanged"/>
                         </DockPanel>
 
-                        <ListBox x:Name="AgentList" Grid.Row="1" DisplayMemberPath="Hostname"/>
+                        <Grid Grid.Row="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,6,0,0">
-                            <Button Content="+ Add" Margin="0,0,4,0" Click="BtnAddAgent_Click"/>
-                            <Button Content="✕ Remove" Margin="0,0,12,0" Click="BtnRemoveAgent_Click"/>
-                            <TextBlock Text="Hostname:" Style="{StaticResource LabelStyle}"/>
-                            <TextBox x:Name="TxtAgentName" Width="140" KeyDown="TxtAgentName_KeyDown"/>
-                        </StackPanel>
+                            <ListBox x:Name="AgentList" Grid.Row="0" DisplayMemberPath="Hostname"/>
 
-                        <TextBox x:Name="ValidationOutput" Grid.Row="3" Margin="0,8,0,0"
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Content="+ Add" Margin="0,0,4,0" Click="BtnAddAgent_Click"/>
+                                <Button Content="✕ Remove" Margin="0,0,12,0" Click="BtnRemoveAgent_Click"/>
+                                <TextBlock Text="Hostname:" Style="{StaticResource LabelStyle}"/>
+                                <TextBox x:Name="TxtAgentName" Width="140" KeyDown="TxtAgentName_KeyDown"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch"
+                                      Background="Transparent" Cursor="SizeNS"/>
+
+                        <TextBox x:Name="ValidationOutput" Grid.Row="3" Margin="0,4,0,0"
                                  IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                  FontFamily="Cascadia Mono,Consolas" FontSize="11"
