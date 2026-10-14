@@ -164,10 +164,9 @@
 
             <!-- Bottom bar -->
             <DockPanel Grid.Row="3" Margin="0,10,0,0" LastChildFill="True">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="BtnValidate" Content="Validate Setup" Width="120" Margin="0,0,8,0" Click="BtnValidate_Click"/>
-                    <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
-                            Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="BtnExecute" Content="Execute" Width="100" Margin="0,0,8,0" Click="BtnExecute_Click"
+                        Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
                     <Button x:Name="BtnCancel" Content="Cancel" Width="80" IsEnabled="False" Click="BtnCancel_Click"
                             Background="{DynamicResource RedBrush}" Foreground="{DynamicResource AccentFgBrush}"/>
                 </StackPanel>

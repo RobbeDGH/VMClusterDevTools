@@ -211,7 +211,6 @@ public partial class DeployView : UserControl
     private void SetBusy(bool busy)
     {
         BtnExecute.IsEnabled = !busy;
-        BtnValidate.IsEnabled = !busy;
         BtnCancel.IsEnabled = busy;
         ClusterSelector.IsEnabled = !busy;
         DeployProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -219,36 +218,6 @@ public partial class DeployView : UserControl
     }
 
     // ── Button handlers ─────────────────────────────────────────────
-
-    private async void BtnValidate_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedCluster is null) return;
-
-        var enabledAgents = _selectedCluster.Agents.Where(a => a.Enabled).ToList();
-        if (enabledAgents.Count == 0) return;
-
-        PrepareAgentTabs(enabledAgents);
-        SetBusy(true);
-        _cts = new CancellationTokenSource();
-        var service = new DeployService(_appConfig, GetAgentLogger, buildConfiguration: _buildConfiguration);
-
-        try
-        {
-            await Task.Run(() => service.ValidateAsync(_selectedCluster, _cts.Token));
-        }
-        catch (OperationCanceledException)
-        {
-            GetAgentLogger(enabledAgents[0])("Validation cancelled.");
-        }
-        catch (Exception ex)
-        {
-            GetAgentLogger(enabledAgents[0])($"Validation error: {ex.Message}");
-        }
-        finally
-        {
-            SetBusy(false);
-        }
-    }
 
     private async void BtnExecute_Click(object sender, RoutedEventArgs e)
     {

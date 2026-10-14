@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using VMClusterDevTools.Models;
+using VMClusterDevTools.Services;
 
 namespace VMClusterDevTools.Views;
 
@@ -18,6 +19,7 @@ public partial class SettingsView : UserControl
     private readonly List<Cluster> _clusters;
     private readonly List<DeployAction> _actions;
     private bool _suppressStepEvents;
+    private bool _isValidatingCluster;
 
     public event Action? Saved;
     public event Action? Cancelled;
@@ -93,6 +95,7 @@ public partial class SettingsView : UserControl
         bool hasCluster = cluster is not null;
         TxtClusterName.IsEnabled = hasCluster;
         AgentList.IsEnabled = hasCluster;
+        BtnValidateCluster.IsEnabled = hasCluster && cluster!.Agents.Count > 0 && !_isValidatingCluster;
 
         if (hasCluster)
         {
@@ -104,6 +107,50 @@ public partial class SettingsView : UserControl
             TxtClusterName.Text = "";
             AgentList.ItemsSource = null;
         }
+    }
+
+    private async void BtnValidateCluster_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedCluster is not { } cluster || _isValidatingCluster)
+            return;
+
+        _isValidatingCluster = true;
+        BtnValidateCluster.IsEnabled = false;
+        ValidationOutput.Clear();
+        AppendValidationOutput($"=== Validating {cluster.Name} ===");
+
+        var validationConfig = new AppConfig
+        {
+            PsExecPath = TxtPsExecPath.Text.Trim(),
+            UseWinRm = _config.UseWinRm,
+        };
+        var service = new DeployService(validationConfig, _ => AppendValidationOutput);
+
+        try
+        {
+            await Task.Run(() => service.ValidateAsync(cluster));
+        }
+        catch (Exception ex)
+        {
+            AppendValidationOutput($"Validation failed: {ex.Message}");
+        }
+        finally
+        {
+            _isValidatingCluster = false;
+            UpdateAgentPanel();
+        }
+    }
+
+    private void AppendValidationOutput(string message)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => AppendValidationOutput(message));
+            return;
+        }
+
+        ValidationOutput.AppendText($"{message}{Environment.NewLine}");
+        ValidationOutput.ScrollToEnd();
     }
 
     private void TxtClusterName_TextChanged(object sender, TextChangedEventArgs e)

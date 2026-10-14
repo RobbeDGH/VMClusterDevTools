@@ -224,9 +224,14 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="100"/>
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <Button x:Name="BtnValidateCluster" Content="Validate setup"
+                                    DockPanel.Dock="Right" Margin="8,0,0,0"
+                                    Click="BtnValidateCluster_Click"
+                                    ToolTip="Check C$ access and remote command execution for every node"/>
                             <TextBlock Text="Name:" Style="{StaticResource LabelStyle}"/>
                             <TextBox x:Name="TxtClusterName" TextChanged="TxtClusterName_TextChanged"/>
                         </DockPanel>
@@ -239,6 +244,12 @@
                             <TextBlock Text="Hostname:" Style="{StaticResource LabelStyle}"/>
                             <TextBox x:Name="TxtAgentName" Width="140" KeyDown="TxtAgentName_KeyDown"/>
                         </StackPanel>
+
+                        <TextBox x:Name="ValidationOutput" Grid.Row="3" Margin="0,8,0,0"
+                                 IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Cascadia Mono,Consolas" FontSize="11"
+                                 ToolTip="Cluster validation results"/>
                     </Grid>
                 </Grid>
             </TabItem>

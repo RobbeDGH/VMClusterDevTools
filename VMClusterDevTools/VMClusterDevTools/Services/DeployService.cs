@@ -58,31 +58,19 @@ public class DeployService
             var agentLog = _logFactory(agent);
             agentLog($"Checking agent '{agent.Hostname}' ...");
 
-            var destPaths = _appConfig.Actions.SelectMany(a => a.Steps)
-                .Select<ActionStep, string?>(s => s switch
-                {
-                    DirectoryCopyStep dcs => dcs.ResolvedDestination(agent, _buildConfiguration),
-                    FileListCopyStep flcs => flcs.ResolvedDestination(agent, _buildConfiguration),
-                    _ => null,
-                })
-                .Where(d => d is not null)
-                .Distinct()!;
-
-            foreach (var dest in destPaths)
+            var adminShare = $@"\\{agent.Hostname}\c$";
+            agentLog($"  Checking access to '{adminShare}' ...");
+            try
             {
-                agentLog($"  Checking write access to '{dest}' ...");
-                try
-                {
-                    Directory.CreateDirectory(dest);
-                    var testFile = Path.Combine(dest, ".deploy_test");
-                    await File.WriteAllTextAsync(testFile, "test", ct);
-                    File.Delete(testFile);
-                    agentLog("    ✔ Write OK.");
-                }
-                catch (Exception ex)
-                {
-                    agentLog($"    ✘ Write failed: {ex.Message}");
-                }
+                if (!Directory.Exists(adminShare))
+                    throw new DirectoryNotFoundException($"The administrative share '{adminShare}' is unavailable.");
+
+                _ = Directory.EnumerateFileSystemEntries(adminShare).Take(1).ToArray();
+                agentLog("    ✔ C$ is accessible.");
+            }
+            catch (Exception ex)
+            {
+                agentLog($"    ✘ C$ access failed: {ex.Message}");
             }
 
             agentLog($"  Checking remote command execution on {agent.Hostname} ...");
