@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
@@ -22,6 +23,7 @@ public partial class SettingsView : UserControl
     private readonly ObservableCollection<ValidationResultRow> _validationResults = [];
     private bool _suppressStepEvents;
     private bool _isValidatingCluster;
+    private Point? _actionDragStart;
 
     public event Action? Saved;
     public event Action? Cancelled;
@@ -316,6 +318,86 @@ public partial class SettingsView : UserControl
         ActionList.Items.Refresh();
         ActionList.SelectedIndex = _actions.Count > 0 ? 0 : -1;
         UpdateStepEditor();
+    }
+
+    private void BtnDuplicateAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedAction is not { } action)
+            return;
+
+        var duplicate = CloneActions([action]).Single();
+        duplicate.Name = $"Copy of {action.Name}";
+        _actions.Add(duplicate);
+        ActionList.Items.Refresh();
+        ActionList.SelectedItem = duplicate;
+        TxtActionName.Focus();
+        TxtActionName.SelectAll();
+    }
+
+    private void ActionList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        _actionDragStart = e.GetPosition(ActionList);
+
+    private void ActionList_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_actionDragStart is not { } start || e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        var position = e.GetPosition(ActionList);
+        if (Math.Abs(position.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        _actionDragStart = null;
+        if (FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext is DeployAction action)
+            DragDrop.DoDragDrop(ActionList, new DataObject(action), DragDropEffects.Move);
+    }
+
+    private void ActionList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(DeployAction))
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void ActionList_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(typeof(DeployAction)) is not DeployAction action)
+            return;
+
+        var sourceIndex = _actions.IndexOf(action);
+        if (sourceIndex < 0)
+            return;
+
+        var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+        var targetIndex = targetItem?.DataContext is DeployAction targetAction
+            ? _actions.IndexOf(targetAction)
+            : _actions.Count;
+        if (targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2)
+            targetIndex++;
+
+        if (sourceIndex < targetIndex)
+            targetIndex--;
+        if (sourceIndex == targetIndex)
+            return;
+
+        _actions.RemoveAt(sourceIndex);
+        _actions.Insert(targetIndex, action);
+        ActionList.Items.Refresh();
+        ActionList.SelectedItem = action;
+    }
+
+    private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
+    {
+        while (child is not null)
+        {
+            if (child is T match)
+                return match;
+
+            child = child is Visual ? VisualTreeHelper.GetParent(child) : null;
+        }
+
+        return null;
     }
 
     // ── Step ──────────────────────────────────────────────────────────────────
