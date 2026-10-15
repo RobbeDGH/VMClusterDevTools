@@ -21,6 +21,7 @@ public partial class AttachView : UserControl
         ("DxMs", new AttachProcessConfig { DisplayName = "NodeRecovery", ProcessName = "DataMiner NodeRecovery", SolutionName = "NodeRecovery", CodeType = CodeType.ManagedCore }),
         ("DxMs", new AttachProcessConfig { DisplayName = "StorageModule", ProcessName = "DataMiner StorageModule", SolutionName = "StorageModule", CodeType = CodeType.ManagedCore }),
         ("DxMs", new AttachProcessConfig { DisplayName = "APIGateway", ProcessName = "DataMiner APIGateway", SolutionName = "APIGateway", CodeType = CodeType.ManagedCore }),
+        ("DxMs", new AttachProcessConfig { DisplayName = "ArtifactDeployer", ProcessName = "DataMiner ArtifactDeployer", SolutionName = "ArtifactDeployer", CodeType = CodeType.ManagedCore }),
     ];
 
     private AppConfig _appConfig = new();
