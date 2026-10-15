@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using VMClusterDevTools.Models;
 
@@ -14,8 +15,11 @@ public record ProcessHealthStatus(string DisplayName, bool? IsRunning, string? E
 /// <summary>A recent crash dump found under the agent's CrashDump folder.</summary>
 public record CrashDumpInfo(string ProcessName, DateTime Timestamp);
 
-/// <summary>Result of the API Gateway health-endpoint check.</summary>
-public record ApiGatewayHealthStatus(bool Healthy, string? Detail);
+/// <summary>Result of a network reachability check.</summary>
+public record NetworkHealthStatus(string DisplayName, bool? IsReachable, string? Detail);
+
+/// <summary>Result of an API Gateway web-endpoint check.</summary>
+public record WebEndpointHealthStatus(string DisplayName, bool Healthy, string? Detail);
 
 /// <summary>
 /// Performs read-only health checks (running processes/services, recent crash dumps,
@@ -52,6 +56,24 @@ public class HealthService
         catch (Exception ex)
         {
             return new ProcessHealthStatus(target.DisplayName, null, ex.Message);
+        }
+    }
+
+    public async Task<NetworkHealthStatus> CheckPingAsync(string hostname, CancellationToken ct)
+    {
+        try
+        {
+            using var ping = new Ping();
+            var reply = await ping.SendPingAsync(hostname, 1000);
+            ct.ThrowIfCancellationRequested();
+
+            return reply.Status == IPStatus.Success
+                ? new NetworkHealthStatus("Ping", true, $"{reply.RoundtripTime} ms")
+                : new NetworkHealthStatus("Ping", false, reply.Status.ToString());
+        }
+        catch (PingException ex)
+        {
+            return new NetworkHealthStatus("Ping", null, ex.Message);
         }
     }
 
@@ -165,7 +187,28 @@ public class HealthService
     }
 
     /// <summary>Calls "https://{hostname}/apigateway/health" and expects the body "Healthy".</summary>
-    public async Task<ApiGatewayHealthStatus> CheckApiGatewayAsync(string hostname, CancellationToken ct)
+    public Task<WebEndpointHealthStatus> CheckApiGatewayHealthAsync(string hostname, CancellationToken ct)
+    {
+        return CheckApiGatewayEndpointAsync(
+            hostname,
+            "Health",
+            "/apigateway/health",
+            body => string.Equals(body, "Healthy", StringComparison.OrdinalIgnoreCase),
+            ct);
+    }
+
+    /// <summary>Calls the API Gateway root page and expects a successful HTTP response.</summary>
+    public Task<WebEndpointHealthStatus> CheckApiGatewayRootAsync(string hostname, CancellationToken ct)
+    {
+        return CheckApiGatewayEndpointAsync(hostname, "Root", "/root/", _ => true, ct);
+    }
+
+    private static async Task<WebEndpointHealthStatus> CheckApiGatewayEndpointAsync(
+        string hostname,
+        string displayName,
+        string path,
+        Func<string, bool> bodyIsHealthy,
+        CancellationToken ct)
     {
         try
         {
@@ -175,15 +218,20 @@ public class HealthService
             };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
 
-            var response = await client.GetAsync($"https://{hostname}/apigateway/health", ct);
+            var response = await client.GetAsync($"https://{hostname}{path}", ct);
             var body = (await response.Content.ReadAsStringAsync(ct)).Trim();
 
-            var healthy = response.IsSuccessStatusCode && string.Equals(body, "Healthy", StringComparison.OrdinalIgnoreCase);
-            return new ApiGatewayHealthStatus(healthy, string.IsNullOrWhiteSpace(body) ? $"HTTP {(int)response.StatusCode}" : body);
+            var healthy = response.IsSuccessStatusCode && bodyIsHealthy(body);
+            var detail = healthy
+                ? null
+                : response.IsSuccessStatusCode
+                    ? "Unexpected response"
+                    : $"HTTP {(int)response.StatusCode}";
+            return new WebEndpointHealthStatus(displayName, healthy, detail);
         }
         catch (Exception ex)
         {
-            return new ApiGatewayHealthStatus(false, ex.Message);
+            return new WebEndpointHealthStatus(displayName, false, ex.Message);
         }
     }
 

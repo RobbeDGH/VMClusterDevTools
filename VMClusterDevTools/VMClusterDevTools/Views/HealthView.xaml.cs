@@ -91,19 +91,33 @@ public partial class HealthView : UserControl
         var anyDown = false;
         var anyWarning = false;
 
-        foreach (var (target, indicator) in card.ProcessIndicators)
-        {
-            if (ct.IsCancellationRequested) return;
+        var processTasks = card.ProcessIndicators
+            .Select(async item => (item, Result: await _healthService.CheckTargetAsync(agent.Hostname, item.Target, ct)))
+            .ToArray();
+        var pingTask = _healthService.CheckPingAsync(agent.Hostname, ct);
+        var crashDumpTask = _healthService.GetRecentCrashDumpsAsync(agent.Hostname, CrashDumpWindow, ct);
+        var apiGatewayHealthTask = _healthService.CheckApiGatewayHealthAsync(agent.Hostname, ct);
+        var apiGatewayRootTask = _healthService.CheckApiGatewayRootAsync(agent.Hostname, ct);
 
-            var result = await _healthService.CheckTargetAsync(agent.Hostname, target, ct);
+        var processResults = await Task.WhenAll(processTasks);
+        foreach (var (item, result) in processResults)
+        {
             if (ct.IsCancellationRequested) return;
 
             bool? ok = result.Error is not null ? null : result.IsRunning;
             if (ok == false) anyDown = true;
             else if (ok is null) anyWarning = true;
 
-            RunOnUi(() => indicator.SetResult(ok, result.Error));
+            RunOnUi(() => item.Indicator.SetResult(ok, result.Error));
         }
+
+        var pingStatus = await pingTask;
+        if (ct.IsCancellationRequested) return;
+
+        if (pingStatus.IsReachable == false) anyDown = true;
+        else if (pingStatus.IsReachable is null) anyWarning = true;
+
+        RunOnUi(() => card.PingIndicator.SetResult(pingStatus.IsReachable, pingStatus.Detail));
 
         if (ct.IsCancellationRequested) return;
 
@@ -111,7 +125,7 @@ public partial class HealthView : UserControl
         string? crashDumpError = null;
         try
         {
-            crashDumps = await _healthService.GetRecentCrashDumpsAsync(agent.Hostname, CrashDumpWindow, ct);
+            crashDumps = await crashDumpTask;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -152,16 +166,15 @@ public partial class HealthView : UserControl
 
         if (ct.IsCancellationRequested) return;
 
-        var apiStatus = await _healthService.CheckApiGatewayAsync(agent.Hostname, ct);
-        if (ct.IsCancellationRequested) return;
-
-        RunOnUi(() =>
+        var apiGatewayStatuses = await Task.WhenAll(apiGatewayRootTask, apiGatewayHealthTask);
+        foreach (var (indicator, status) in card.WebIndicators.Zip(apiGatewayStatuses))
         {
-            card.ApiGatewayIndicator.SetResult(apiStatus.Healthy);
-            card.ApiGatewayText.Text = apiStatus.Detail ?? (apiStatus.Healthy ? "Healthy" : "Unreachable");
-        });
+            if (ct.IsCancellationRequested) return;
 
-        if (!apiStatus.Healthy) anyDown = true;
+            RunOnUi(() => indicator.SetResult(status.Healthy, status.Detail));
+
+            if (!status.Healthy) anyDown = true;
+        }
 
         RunOnUi(() => card.Overall.SetResult(anyDown ? false : anyWarning ? null : true));
     }
@@ -224,16 +237,18 @@ public partial class HealthView : UserControl
         stack.Children.Add(crashDumpRow);
 
         stack.Children.Add(Separator());
-        stack.Children.Add(SectionHeader("API Gateway"));
+        stack.Children.Add(SectionHeader("Network"));
 
-        var apiGatewayIndicator = new StatusIndicator(this, size: 12);
-        var apiGatewayRow = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-        DockPanel.SetDock(apiGatewayIndicator.Container, Dock.Left);
-        apiGatewayRow.Children.Add(apiGatewayIndicator.Container);
-        var apiGatewayText = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        apiGatewayText.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
-        apiGatewayRow.Children.Add(apiGatewayText);
-        stack.Children.Add(apiGatewayRow);
+        var pingIndicator = new StatusIndicator(this, size: 12);
+        stack.Children.Add(CreateStatusRow(pingIndicator, "Ping"));
+
+        var webIndicators = new List<StatusIndicator>();
+        foreach (var label in new[] { "Root", "/apigateway/health" })
+        {
+            var indicator = new StatusIndicator(this, size: 12);
+            stack.Children.Add(CreateStatusRow(indicator, label));
+            webIndicators.Add(indicator);
+        }
 
         var root = new Border
         {
@@ -251,12 +266,24 @@ public partial class HealthView : UserControl
         {
             Root = root,
             Overall = overall,
+            PingIndicator = pingIndicator,
             ProcessIndicators = processIndicators,
             CrashDumpIndicator = crashDumpIndicator,
             CrashDumpText = crashDumpText,
-            ApiGatewayIndicator = apiGatewayIndicator,
-            ApiGatewayText = apiGatewayText,
+            WebIndicators = webIndicators,
         };
+    }
+
+    private static DockPanel CreateStatusRow(StatusIndicator indicator, string label)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+        DockPanel.SetDock(indicator.Container, Dock.Left);
+        row.Children.Add(indicator.Container);
+
+        var labelText = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        labelText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        row.Children.Add(labelText);
+        return row;
     }
 
     private static Border Separator()
@@ -320,11 +347,11 @@ public partial class HealthView : UserControl
     {
         public required Border Root { get; init; }
         public required StatusIndicator Overall { get; init; }
+        public required StatusIndicator PingIndicator { get; init; }
         public required List<(HealthCheckTarget Target, StatusIndicator Indicator)> ProcessIndicators { get; init; }
         public required StatusIndicator CrashDumpIndicator { get; init; }
         public required TextBlock CrashDumpText { get; init; }
-        public required StatusIndicator ApiGatewayIndicator { get; init; }
-        public required TextBlock ApiGatewayText { get; init; }
+        public required List<StatusIndicator> WebIndicators { get; init; }
     }
 
     /// <summary>
