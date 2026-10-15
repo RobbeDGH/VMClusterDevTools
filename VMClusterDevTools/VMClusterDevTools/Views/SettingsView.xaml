@@ -479,10 +479,12 @@
 
                                         <!-- RemoteTerminalCommandStep fields -->
                                         <StackPanel x:Name="PanelCommand" Visibility="Collapsed">
-                                            <DockPanel Margin="0,0,0,6">
-                                                <TextBlock Text="Command:" Style="{StaticResource LabelStyle}" Width="110"/>
-                                                <TextBox x:Name="TxtCommand" TextChanged="TxtCommand_TextChanged"/>
-                                            </DockPanel>
+                                            <TextBlock Text="Command:" Style="{StaticResource LabelStyle}" Margin="0,0,0,6"/>
+                                            <TextBox x:Name="TxtCommand" MinHeight="110"
+                                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     HorizontalScrollBarVisibility="Disabled"
+                                                     TextChanged="TxtCommand_TextChanged"/>
                                         </StackPanel>
 
                                         <TextBlock x:Name="TxtNoStep" Text="Select a step to edit its properties."
