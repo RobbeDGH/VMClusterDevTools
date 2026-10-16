@@ -27,6 +27,8 @@ public partial class AttachView : UserControl
     private AppConfig _appConfig = new();
     private int _attachProcessLoadVersion;
     private bool _isSelectingAttachAgent;
+    private readonly SemaphoreSlim _visualStudioOperationGate = new(1, 1);
+    private CancellationTokenSource? _indicatorRefreshCts;
     public event Action<Cluster?>? ClusterChanged;
 
     public AttachView()
@@ -117,6 +119,7 @@ public partial class AttachView : UserControl
 
     private void PopulateAttachProcesses(Agent? agent)
     {
+        CancelIndicatorRefresh();
         var version = ++_attachProcessLoadVersion;
         AttachProcessPanel.Children.Clear();
 
@@ -192,21 +195,45 @@ public partial class AttachView : UserControl
         }
 
         AttachProcessPanel.Children.Add(grid);
-        _ = RefreshAttachIndicatorsAsync(agent, indicators, version);
+        var cts = new CancellationTokenSource();
+        _indicatorRefreshCts = cts;
+        _ = RefreshAttachIndicatorsAsync(agent, indicators, version, cts.Token);
     }
 
     private async Task RefreshAttachIndicatorsAsync(
         Agent agent,
         List<(TextBlock Indicator, AttachProcessConfig Process)> indicators,
-        int version)
+        int version,
+        CancellationToken ct)
     {
         var hostname = agent.Hostname;
 
         foreach (var (indicator, process) in indicators)
         {
-            bool canAttach = await Task.Run(() => VisualStudioHelper.CanAttach(hostname, process));
+            try
+            {
+                await _visualStudioOperationGate.WaitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
 
-            if (version != _attachProcessLoadVersion)
+            bool canAttach;
+            try
+            {
+                canAttach = await Task.Run(() => VisualStudioHelper.CanAttach(hostname, process), ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                _visualStudioOperationGate.Release();
+            }
+
+            if (ct.IsCancellationRequested || version != _attachProcessLoadVersion)
                 return;
 
             indicator.Text = canAttach ? "\u2714" : "\u2718";
@@ -233,6 +260,7 @@ public partial class AttachView : UserControl
             return;
 
         button.IsEnabled = false;
+        CancelIndicatorRefresh();
         try
         {
             await AttachToProcessAsync(agent, process);
@@ -247,9 +275,15 @@ public partial class AttachView : UserControl
     {
         try
         {
-            // Runs COM/remote-debugger calls off the UI thread — attaching can block for a
-            // long time (querying the remote transport, waiting on the debug engine, etc.).
-            await Task.Run(() => VisualStudioHelper.AttachToRemoteProcess(agent.Hostname, process, msg => LogAttach(msg)));
+            await _visualStudioOperationGate.WaitAsync();
+            try
+            {
+                await Task.Run(() => VisualStudioHelper.AttachToRemoteProcess(agent.Hostname, process, LogAttach));
+            }
+            finally
+            {
+                _visualStudioOperationGate.Release();
+            }
         }
         catch (Exception ex)
         {
@@ -261,12 +295,19 @@ public partial class AttachView : UserControl
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.Invoke(() => LogAttach(message));
+            _ = Dispatcher.BeginInvoke(() => LogAttach(message));
             return;
         }
 
         AttachOutputLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
         AttachOutputLog.ScrollToEnd();
+    }
+
+    private void CancelIndicatorRefresh()
+    {
+        _indicatorRefreshCts?.Cancel();
+        _indicatorRefreshCts?.Dispose();
+        _indicatorRefreshCts = null;
     }
 
     private void BtnClearAttachLog_Click(object sender, RoutedEventArgs e)
