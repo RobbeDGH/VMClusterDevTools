@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -101,22 +102,21 @@ public partial class UpgradeView : UserControl
         _selectedUpgrade = null;
         ClearTimeline("Loading upgrades...");
         var version = ++_loadVersion;
-        var discoveryAgent = cluster.Agents.FirstOrDefault();
-        if (discoveryAgent is null)
+        if (cluster.Agents.Count == 0)
         {
             UpgradeSelector.ItemsSource = null;
             ClearTimeline("The selected cluster has no nodes.");
             return;
         }
 
-        var options = await Task.Run(() => FindUpgrades(discoveryAgent.Hostname));
+        var options = await Task.Run(() => FindUpgrades(cluster.Agents));
         if (version != _loadVersion)
             return;
 
         UpgradeSelector.ItemsSource = options;
         UpgradeSelector.SelectedIndex = options.Count > 0 ? 0 : -1;
         if (options.Count == 0)
-            ClearTimeline($"No upgrades found on {discoveryAgent.Hostname}.");
+            ClearTimeline("No upgrade logs found in the selected cluster.");
     }
 
     private async void UpgradeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -125,16 +125,54 @@ public partial class UpgradeView : UserControl
             return;
 
         _selectedUpgrade = upgrade;
+        await ReloadTimelinesAsync();
+    }
+
+    private async void RefreshUpgradeLogs_Click(object sender, RoutedEventArgs e)
+    {
+        await ReloadTimelinesAsync();
+    }
+
+    private async Task ReloadTimelinesAsync()
+    {
+        if (_selectedUpgrade is null || _selectedCluster is null)
+            return;
+
+        var cluster = _selectedCluster;
+        var upgrade = _selectedUpgrade;
         var version = ++_loadVersion;
         ClearTimeline("Loading progress logs...");
-        var timelines = await Task.Run(() => LoadTimelines(_selectedCluster, upgrade));
+        var timelines = await Task.Run(() => LoadTimelines(cluster, upgrade));
         if (version != _loadVersion)
             return;
 
         RenderTimelines(timelines);
     }
 
-    private static List<UpgradeOption> FindUpgrades(string agent)
+    private static List<UpgradeOption> FindUpgrades(IEnumerable<Agent> agents)
+    {
+        var discoveredUpgrades = new ConcurrentBag<(string DirectoryName, DateTimeOffset LastWriteTime)>();
+
+        Parallel.ForEach(agents, agent =>
+        {
+            foreach (var upgrade in FindUpgradesOnAgent(agent.Hostname))
+                discoveredUpgrades.Add(upgrade);
+        });
+
+        return discoveredUpgrades
+            .GroupBy(upgrade => upgrade.DirectoryName, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new
+            {
+                DirectoryName = group.Key,
+                LastWriteTime = group.Max(upgrade => upgrade.LastWriteTime),
+            })
+            .OrderByDescending(upgrade => upgrade.LastWriteTime)
+            .ThenBy(upgrade => upgrade.DirectoryName, StringComparer.OrdinalIgnoreCase)
+            .Select(upgrade => new UpgradeOption(upgrade.DirectoryName, upgrade.DirectoryName))
+            .ToList();
+    }
+
+    private static IEnumerable<(string DirectoryName, DateTimeOffset LastWriteTime)> FindUpgradesOnAgent(string agent)
     {
         var root = UpgradeRootTemplate.Replace("{agent}", agent, StringComparison.OrdinalIgnoreCase);
         try
@@ -142,10 +180,10 @@ public partial class UpgradeView : UserControl
             return Directory.Exists(root)
                 ? Directory.GetDirectories(root)
                     .Where(directory => File.Exists(IOPath.Combine(directory, "progress.log")))
-                    .OrderByDescending(directory => File.GetLastWriteTimeUtc(
-                        IOPath.Combine(directory, "progress.log")))
-                    .ThenBy(directory => IOPath.GetFileName(directory), StringComparer.OrdinalIgnoreCase)
-                    .Select(directory => new UpgradeOption(IOPath.GetFileName(directory), IOPath.GetFileName(directory)))
+                    .Select(directory => (
+                        DirectoryName: IOPath.GetFileName(directory),
+                        LastWriteTime: new DateTimeOffset(File.GetLastWriteTimeUtc(
+                            IOPath.Combine(directory, "progress.log")))))
                     .ToList()
                 : [];
         }
