@@ -103,7 +103,11 @@ public static class VisualStudioHelper
                 if (!processNames.Any(processName => MatchesProcessName(process.Name, processName)))
                     continue;
 
-                var qualifier = process is Process2 process2 ? process2.TransportQualifier : string.Empty;
+                var process2 = process as Process2;
+                if (process2 is not null && !process2.IsBeingDebugged)
+                    continue;
+
+                var qualifier = process2?.TransportQualifier ?? string.Empty;
                 attachments.Add(new DebugAttachmentInfo(
                     instance.Pid,
                     instance.Solution,

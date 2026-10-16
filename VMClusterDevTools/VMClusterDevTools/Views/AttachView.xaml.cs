@@ -24,6 +24,8 @@ public partial class AttachView : UserControl
         ("DxMs", new AttachProcessConfig { DisplayName = "ArtifactDeployer", ProcessName = "DataMiner ArtifactDeployer", SolutionName = "ArtifactDeployer", CodeType = CodeType.ManagedCore }),
     ];
 
+    private static readonly TimeSpan VisualStudioOperationTimeout = TimeSpan.FromSeconds(5);
+
     private AppConfig _appConfig = new();
     private int _attachProcessLoadVersion;
     private int _attachmentRefreshVersion;
@@ -320,10 +322,19 @@ public partial class AttachView : UserControl
         button.IsEnabled = false;
         try
         {
-            await _visualStudioOperationGate.WaitAsync();
+            await WaitForVisualStudioOperationGateAsync();
+            var detachTask = Task.Run(() => VisualStudioHelper.DetachProcess(attachment));
             try
             {
-                await Task.Run(() => VisualStudioHelper.DetachProcess(attachment));
+                if (await Task.WhenAny(detachTask, Task.Delay(VisualStudioOperationTimeout)) != detachTask)
+                {
+                    _ = CompleteTimedOutDetachAsync(detachTask, attachment);
+                    RemoveAttachmentRow(attachment);
+                    LogAttach($"Detach request for {attachment.ProcessFileName} is still completing in Visual Studio.");
+                    return;
+                }
+
+                await detachTask;
                 LogAttach($"Detached {attachment.ProcessFileName} from {attachment.Hostname}.");
             }
             finally
@@ -343,6 +354,33 @@ public partial class AttachView : UserControl
         }
     }
 
+    private void RemoveAttachmentRow(DebugAttachmentInfo attachment)
+    {
+        if (AttachedProcessesGrid.ItemsSource is not IEnumerable<DebugAttachmentInfo> attachments)
+            return;
+
+        RenderAttachedProcesses(attachments
+            .Where(candidate => candidate.VisualStudioProcessId != attachment.VisualStudioProcessId
+                                || candidate.ProcessId != attachment.ProcessId
+                                || !string.Equals(candidate.ProcessName, attachment.ProcessName, StringComparison.OrdinalIgnoreCase)
+                                || !string.Equals(candidate.TransportQualifier, attachment.TransportQualifier, StringComparison.OrdinalIgnoreCase))
+            .ToList());
+    }
+
+    private async Task CompleteTimedOutDetachAsync(Task detachTask, DebugAttachmentInfo attachment)
+    {
+        try
+        {
+            await detachTask;
+            LogAttach($"Detached {attachment.ProcessFileName} from {attachment.Hostname}.");
+            await RefreshAttachedProcessesAsync();
+        }
+        catch (Exception ex)
+        {
+            LogAttach($"Failed to detach {attachment.ProcessFileName}: {ex.Message}");
+        }
+    }
+
     private async Task RefreshAttachedProcessesAsync()
     {
         var version = ++_attachmentRefreshVersion;
@@ -350,12 +388,19 @@ public partial class AttachView : UserControl
 
         try
         {
-            await _visualStudioOperationGate.WaitAsync();
+            await WaitForVisualStudioOperationGateAsync();
             IReadOnlyList<DebugAttachmentInfo> attachments;
             try
             {
                 var processNames = AttachProcesses.Select(entry => entry.Process.ProcessName).ToArray();
-                attachments = await Task.Run(() => VisualStudioHelper.GetAttachedProcesses(processNames));
+                var getAttachmentsTask = Task.Run(() => VisualStudioHelper.GetAttachedProcesses(processNames));
+                if (await Task.WhenAny(getAttachmentsTask, Task.Delay(VisualStudioOperationTimeout)) != getAttachmentsTask)
+                {
+                    _ = CompleteTimedOutRefreshAsync(getAttachmentsTask, version);
+                    throw new TimeoutException("Visual Studio did not respond while refreshing current attachments.");
+                }
+
+                attachments = await getAttachmentsTask;
             }
             finally
             {
@@ -382,6 +427,37 @@ public partial class AttachView : UserControl
         {
             if (version == _attachmentRefreshVersion)
                 BtnRefreshAttachments.IsEnabled = true;
+        }
+    }
+
+    private async Task CompleteTimedOutRefreshAsync(
+        Task<IReadOnlyList<DebugAttachmentInfo>> getAttachmentsTask,
+        int version)
+    {
+        try
+        {
+            var attachments = await getAttachmentsTask;
+            if (version != _attachmentRefreshVersion)
+                return;
+
+            RenderAttachedProcesses(attachments);
+        }
+        catch (Exception ex)
+        {
+            LogAttach($"Failed to refresh current attachments: {ex.Message}");
+        }
+    }
+
+    private async Task WaitForVisualStudioOperationGateAsync()
+    {
+        using var timeoutCts = new CancellationTokenSource(VisualStudioOperationTimeout);
+        try
+        {
+            await _visualStudioOperationGate.WaitAsync(timeoutCts.Token);
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+        {
+            throw new TimeoutException("Visual Studio is still completing another automation operation.");
         }
     }
 
