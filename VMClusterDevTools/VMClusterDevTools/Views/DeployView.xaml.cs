@@ -258,8 +258,9 @@ public partial class DeployView : UserControl
 
     private void BtnClearLog_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var box in _agentLogBoxes.Values)
-            box.Clear();
+        AgentTabs.Items.Clear();
+        _agentLogBoxes.Clear();
+        _agentTabs.Clear();
         DeployProgressBar.Value = 0;
     }
 
