@@ -100,6 +100,16 @@ public partial class UpgradeView : UserControl
         _selectedCluster = cluster;
         ClusterChanged?.Invoke(cluster);
         _selectedUpgrade = null;
+        await ReloadUpgradeOptionsAsync();
+    }
+
+    private async Task ReloadUpgradeOptionsAsync()
+    {
+        if (_selectedCluster is null)
+            return;
+
+        var cluster = _selectedCluster;
+        var selectedDirectoryName = _selectedUpgrade?.DirectoryName;
         ClearTimeline("Loading upgrades...");
         var version = ++_loadVersion;
         if (cluster.Agents.Count == 0)
@@ -114,8 +124,12 @@ public partial class UpgradeView : UserControl
             return;
 
         UpgradeSelector.ItemsSource = options;
-        UpgradeSelector.SelectedIndex = options.Count > 0 ? 0 : -1;
-        if (options.Count == 0)
+        var selectedUpgrade = options.FirstOrDefault(option =>
+            string.Equals(option.DirectoryName, selectedDirectoryName, StringComparison.OrdinalIgnoreCase))
+            ?? options.FirstOrDefault();
+
+        UpgradeSelector.SelectedItem = selectedUpgrade;
+        if (selectedUpgrade is null)
             ClearTimeline("No upgrade logs found in the selected cluster.");
     }
 
@@ -130,7 +144,7 @@ public partial class UpgradeView : UserControl
 
     private async void RefreshUpgradeLogs_Click(object sender, RoutedEventArgs e)
     {
-        await ReloadTimelinesAsync();
+        await ReloadUpgradeOptionsAsync();
     }
 
     private async Task ReloadTimelinesAsync()
