@@ -12,7 +12,8 @@ public record DebugAttachmentInfo(
     string SolutionPath,
     string Hostname,
     string ProcessName,
-    int ProcessId)
+    int ProcessId,
+    string TransportQualifier)
 {
     public string SolutionFileName => string.IsNullOrWhiteSpace(SolutionPath) ? "No solution" : Path.GetFileName(SolutionPath);
 
@@ -104,11 +105,43 @@ public static class VisualStudioHelper
                     instance.Solution,
                     ExtractHostname(qualifier),
                     process.Name,
-                    process.ProcessID));
+                    process.ProcessID,
+                    qualifier));
             }
         }
 
         return attachments;
+    }
+
+    /// <summary>Detaches the matching process from the Visual Studio debugger that owns it.</summary>
+    public static void DetachProcess(DebugAttachmentInfo attachment)
+    {
+        var instance = GetRunningInstances()
+            .FirstOrDefault(instance => instance.Pid == attachment.VisualStudioProcessId);
+
+        if (instance.Dte is null)
+        {
+            throw new InvalidOperationException(
+                $"Visual Studio process {attachment.VisualStudioProcessId} is no longer running.");
+        }
+
+        var debugger = (Debugger2)instance.Dte.Debugger;
+        foreach (Process process in debugger.DebuggedProcesses)
+        {
+            var qualifier = process is Process2 process2 ? process2.TransportQualifier : string.Empty;
+            if (process.ProcessID != attachment.ProcessId
+                || !string.Equals(process.Name, attachment.ProcessName, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(qualifier, attachment.TransportQualifier, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            process.Detach();
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Process '{attachment.ProcessName}' (PID {attachment.ProcessId}) is no longer attached.");
     }
 
     /// <summary>

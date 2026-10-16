@@ -82,6 +82,44 @@
                                 <Setter Property="Padding" Value="10,6"/>
                                 <Setter Property="VerticalAlignment" Value="Center"/>
                             </Style>
+                            <Style x:Key="DetachAttachmentButtonStyle" TargetType="{x:Type Button}">
+                                <Setter Property="Foreground" Value="{DynamicResource RedBrush}"/>
+                                <Setter Property="Background" Value="{DynamicResource Surface3Brush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="MinWidth" Value="64"/>
+                                <Setter Property="Padding" Value="10,4"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="{x:Type Button}">
+                                            <Border x:Name="Border"
+                                                    Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                    CornerRadius="3"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Border" Property="Background"
+                                                            Value="{DynamicResource RedBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Border" Property="Opacity" Value="0.8"/>
+                                                </Trigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
                             <Style TargetType="{x:Type DataGridRow}">
                                 <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -120,6 +158,15 @@
                             </DataGridTextColumn>
                             <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="80"
                                                 ElementStyle="{StaticResource AttachmentTableTextStyle}"/>
+                            <DataGridTemplateColumn Header="" Width="88">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Detach" Style="{StaticResource DetachAttachmentButtonStyle}"
+                                                ToolTip="Detach this process from Visual Studio"
+                                                Margin="4,3" Tag="{Binding}" Click="DetachAttachment_Click"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="AttachmentStatusText" Visibility="Collapsed"

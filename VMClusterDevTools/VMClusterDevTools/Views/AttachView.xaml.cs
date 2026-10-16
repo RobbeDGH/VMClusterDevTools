@@ -312,6 +312,37 @@ public partial class AttachView : UserControl
         await RefreshAttachedProcessesAsync();
     }
 
+    private async void DetachAttachment_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DebugAttachmentInfo attachment } button)
+            return;
+
+        button.IsEnabled = false;
+        try
+        {
+            await _visualStudioOperationGate.WaitAsync();
+            try
+            {
+                await Task.Run(() => VisualStudioHelper.DetachProcess(attachment));
+                LogAttach($"Detached {attachment.ProcessFileName} from {attachment.Hostname}.");
+            }
+            finally
+            {
+                _visualStudioOperationGate.Release();
+            }
+
+            await RefreshAttachedProcessesAsync();
+        }
+        catch (Exception ex)
+        {
+            LogAttach($"Failed to detach {attachment.ProcessFileName}: {ex.Message}");
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
     private async Task RefreshAttachedProcessesAsync()
     {
         var version = ++_attachmentRefreshVersion;
