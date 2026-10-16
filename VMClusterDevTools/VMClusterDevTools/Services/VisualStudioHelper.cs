@@ -9,10 +9,15 @@ namespace VMClusterDevTools.Services;
 
 public record DebugAttachmentInfo(
     int VisualStudioProcessId,
-    string SolutionName,
+    string SolutionPath,
     string Hostname,
     string ProcessName,
-    int ProcessId);
+    int ProcessId)
+{
+    public string SolutionFileName => string.IsNullOrWhiteSpace(SolutionPath) ? "No solution" : Path.GetFileName(SolutionPath);
+
+    public string ProcessFileName => string.IsNullOrWhiteSpace(ProcessName) ? "Unknown process" : Path.GetFileName(ProcessName);
+}
 
 public static class VisualStudioHelper
 {
@@ -96,7 +101,7 @@ public static class VisualStudioHelper
                 var qualifier = process is Process2 process2 ? process2.TransportQualifier : string.Empty;
                 attachments.Add(new DebugAttachmentInfo(
                     instance.Pid,
-                    Path.GetFileName(instance.Solution),
+                    instance.Solution,
                     ExtractHostname(qualifier),
                     process.Name,
                     process.ProcessID));

@@ -47,7 +47,84 @@
                             HorizontalAlignment="Right" Width="60" Padding="8,3"
                             Click="BtnRefreshAttachments_Click"/>
                 </DockPanel>
-                <StackPanel x:Name="AttachedProcessesPanel" Grid.Row="1"/>
+                <Grid Grid.Row="1">
+                    <DataGrid x:Name="AttachedProcessesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                              HeadersVisibility="Column" MaxHeight="180" MinRowHeight="36"
+                              GridLinesVisibility="Horizontal" SelectionUnit="FullRow" SelectionMode="Single"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                              Background="{DynamicResource SurfaceBrush}"
+                              BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1"
+                              Foreground="{DynamicResource TextBrush}"
+                              RowBackground="{DynamicResource SurfaceBrush}"
+                              AlternatingRowBackground="{DynamicResource SurfaceBrush}">
+                        <DataGrid.Resources>
+                            <Style TargetType="{x:Type DataGridColumnHeader}">
+                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Surface3Brush}"/>
+                                <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                <Setter Property="Padding" Value="10,6"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                <Setter Property="Height" Value="36"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Style>
+                            <Style TargetType="{x:Type DataGridCell}">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
+                                <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                            </Style>
+                            <Style x:Key="AttachmentTableTextStyle" TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                <Setter Property="Padding" Value="10,6"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                            </Style>
+                            <Style TargetType="{x:Type DataGridRow}">
+                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Surface2Brush}"/>
+                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                <Setter Property="MinHeight" Value="36"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource Surface3Brush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.Resources>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Visual Studio" Binding="{Binding VisualStudioProcessId}" Width="100"
+                                                ElementStyle="{StaticResource AttachmentTableTextStyle}"/>
+                            <DataGridTextColumn Header="Solution" Binding="{Binding SolutionFileName}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource AttachmentTableTextStyle}">
+                                        <Setter Property="ToolTip" Value="{Binding SolutionPath}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Host" Binding="{Binding Hostname}" Width="140"
+                                                ElementStyle="{StaticResource AttachmentTableTextStyle}"/>
+                            <DataGridTextColumn Header="Process" Binding="{Binding ProcessFileName}" Width="2*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource AttachmentTableTextStyle}">
+                                        <Setter Property="ToolTip" Value="{Binding ProcessName}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="80"
+                                                ElementStyle="{StaticResource AttachmentTableTextStyle}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="AttachmentStatusText" Visibility="Collapsed"
+                               Foreground="{DynamicResource SubtextBrush}" VerticalAlignment="Center"/>
+                </Grid>
             </Grid>
 
             <!-- Process categories grid -->

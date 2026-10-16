@@ -339,10 +339,11 @@ public partial class AttachView : UserControl
         {
             if (version == _attachmentRefreshVersion)
             {
-                AttachedProcessesPanel.Children.Clear();
-                AttachedProcessesPanel.Children.Add(CreateAttachmentText(
-                    $"Could not read current attachments: {ex.Message}",
-                    "RedBrush"));
+                AttachedProcessesGrid.ItemsSource = null;
+                AttachedProcessesGrid.Visibility = Visibility.Collapsed;
+                AttachmentStatusText.Text = $"Could not read current attachments: {ex.Message}";
+                AttachmentStatusText.SetResourceReference(TextBlock.ForegroundProperty, "RedBrush");
+                AttachmentStatusText.Visibility = Visibility.Visible;
             }
         }
         finally
@@ -354,50 +355,23 @@ public partial class AttachView : UserControl
 
     private void RenderAttachedProcesses(IReadOnlyList<DebugAttachmentInfo> attachments)
     {
-        AttachedProcessesPanel.Children.Clear();
-
         if (attachments.Count == 0)
         {
-            AttachedProcessesPanel.Children.Add(CreateAttachmentText("No active debugger attachments.", "SubtextBrush"));
+            AttachedProcessesGrid.ItemsSource = null;
+            AttachedProcessesGrid.Visibility = Visibility.Collapsed;
+            AttachmentStatusText.Text = "No active debugger attachments.";
+            AttachmentStatusText.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
+            AttachmentStatusText.Visibility = Visibility.Visible;
             return;
         }
 
-        foreach (var group in attachments.GroupBy(attachment => new
-                 {
-                     attachment.VisualStudioProcessId,
-                     attachment.SolutionName,
-                 }))
-        {
-            var solution = string.IsNullOrWhiteSpace(group.Key.SolutionName)
-                ? "No solution"
-                : group.Key.SolutionName;
-            AttachedProcessesPanel.Children.Add(CreateAttachmentText(
-                $"Visual Studio {group.Key.VisualStudioProcessId} · {solution}",
-                "TextBrush",
-                FontWeights.SemiBold));
-
-            foreach (var attachment in group)
-            {
-                AttachedProcessesPanel.Children.Add(CreateAttachmentText(
-                    $"  {attachment.Hostname} · {attachment.ProcessName} (PID {attachment.ProcessId})",
-                    "SubtextBrush"));
-            }
-        }
-    }
-
-    private static TextBlock CreateAttachmentText(string text, string brushKey, FontWeight? fontWeight = null)
-    {
-        var textBlock = new TextBlock
-        {
-            Text = text,
-            Margin = new Thickness(0, 1, 0, 1),
-            TextWrapping = TextWrapping.Wrap,
-        };
-        if (fontWeight is not null)
-            textBlock.FontWeight = fontWeight.Value;
-
-        textBlock.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
-        return textBlock;
+        AttachedProcessesGrid.ItemsSource = attachments
+            .OrderBy(attachment => attachment.VisualStudioProcessId)
+            .ThenBy(attachment => attachment.Hostname)
+            .ThenBy(attachment => attachment.ProcessName)
+            .ToList();
+        AttachedProcessesGrid.Visibility = Visibility.Visible;
+        AttachmentStatusText.Visibility = Visibility.Collapsed;
     }
 
     private void CancelIndicatorRefresh()
