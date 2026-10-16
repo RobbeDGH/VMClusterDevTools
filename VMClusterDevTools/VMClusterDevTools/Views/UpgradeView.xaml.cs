@@ -151,7 +151,7 @@ public partial class UpgradeView : UserControl
 
     private static List<UpgradeOption> FindUpgrades(IEnumerable<Agent> agents)
     {
-        var discoveredUpgrades = new ConcurrentBag<(string DirectoryName, DateTimeOffset LastWriteTime)>();
+        var discoveredUpgrades = new ConcurrentBag<(string DirectoryName, DateTimeOffset? StartTimestamp, DateTimeOffset LastWriteTime)>();
 
         Parallel.ForEach(agents, agent =>
         {
@@ -164,15 +164,23 @@ public partial class UpgradeView : UserControl
             .Select(group => new
             {
                 DirectoryName = group.Key,
+                StartTimestamp = group
+                    .OrderBy(upgrade => upgrade.StartTimestamp ?? DateTimeOffset.MaxValue)
+                    .Select(upgrade => upgrade.StartTimestamp)
+                    .First(),
                 LastWriteTime = group.Max(upgrade => upgrade.LastWriteTime),
             })
             .OrderByDescending(upgrade => upgrade.LastWriteTime)
             .ThenBy(upgrade => upgrade.DirectoryName, StringComparer.OrdinalIgnoreCase)
-            .Select(upgrade => new UpgradeOption(upgrade.DirectoryName, upgrade.DirectoryName))
+            .Select(upgrade => new UpgradeOption(
+                upgrade.StartTimestamp is null
+                    ? upgrade.DirectoryName
+                    : $"{upgrade.StartTimestamp.Value:yyyy-MM-dd HH:mm:ss} · {upgrade.DirectoryName}",
+                upgrade.DirectoryName))
             .ToList();
     }
 
-    private static IEnumerable<(string DirectoryName, DateTimeOffset LastWriteTime)> FindUpgradesOnAgent(string agent)
+    private static IEnumerable<(string DirectoryName, DateTimeOffset? StartTimestamp, DateTimeOffset LastWriteTime)> FindUpgradesOnAgent(string agent)
     {
         var root = UpgradeRootTemplate.Replace("{agent}", agent, StringComparison.OrdinalIgnoreCase);
         try
@@ -182,6 +190,7 @@ public partial class UpgradeView : UserControl
                     .Where(directory => File.Exists(IOPath.Combine(directory, "progress.log")))
                     .Select(directory => (
                         DirectoryName: IOPath.GetFileName(directory),
+                        StartTimestamp: GetProgressLogStartTimestamp(IOPath.Combine(directory, "progress.log")),
                         LastWriteTime: new DateTimeOffset(File.GetLastWriteTimeUtc(
                             IOPath.Combine(directory, "progress.log")))))
                     .ToList()
@@ -195,6 +204,37 @@ public partial class UpgradeView : UserControl
         {
             return [];
         }
+    }
+
+    private static DateTimeOffset? GetProgressLogStartTimestamp(string progressLogPath)
+    {
+        try
+        {
+            foreach (var line in File.ReadLines(progressLogPath))
+            {
+                var fields = line.Split('|', 3);
+                if (fields.Length < 2
+                    || !DateTime.TryParseExact(
+                        fields[1],
+                        "yyyy-MM-dd HH:mm:ss.fff",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var timestamp))
+                {
+                    continue;
+                }
+
+                return new DateTimeOffset(timestamp);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+
+        return null;
     }
 
     private static List<NodeTimeline> LoadTimelines(Cluster cluster, UpgradeOption upgrade)
