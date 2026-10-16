@@ -89,9 +89,10 @@ public static class VisualStudioHelper
         log?.Invoke($"Successfully attached to {process.DisplayName} on {agentHostname}.");
     }
 
-    /// <summary>Gets the processes currently debugged by every running Visual Studio instance.</summary>
-    public static IReadOnlyList<DebugAttachmentInfo> GetAttachedProcesses()
+    /// <summary>Gets configured processes currently debugged by every running Visual Studio instance.</summary>
+    public static IReadOnlyList<DebugAttachmentInfo> GetAttachedProcesses(IReadOnlyCollection<string> processNames)
     {
+        ArgumentNullException.ThrowIfNull(processNames);
         var attachments = new List<DebugAttachmentInfo>();
 
         foreach (var instance in GetRunningInstances())
@@ -99,6 +100,9 @@ public static class VisualStudioHelper
             var debugger = (Debugger2)instance.Dte.Debugger;
             foreach (Process process in debugger.DebuggedProcesses)
             {
+                if (!processNames.Any(processName => MatchesProcessName(process.Name, processName)))
+                    continue;
+
                 var qualifier = process is Process2 process2 ? process2.TransportQualifier : string.Empty;
                 attachments.Add(new DebugAttachmentInfo(
                     instance.Pid,
@@ -214,14 +218,19 @@ public static class VisualStudioHelper
     {
         foreach (Process2 p in processes)
         {
-            if (string.Equals(p.Name, processName, StringComparison.OrdinalIgnoreCase)
-                || p.Name.Contains(processName, StringComparison.OrdinalIgnoreCase))
+            if (MatchesProcessName(p.Name, processName))
             {
                 return p;
             }
         }
 
         return null;
+    }
+
+    private static bool MatchesProcessName(string candidate, string processName)
+    {
+        return string.Equals(candidate, processName, StringComparison.OrdinalIgnoreCase)
+               || candidate.Contains(processName, StringComparison.OrdinalIgnoreCase);
     }
 
     private static int ParsePid(string displayName)

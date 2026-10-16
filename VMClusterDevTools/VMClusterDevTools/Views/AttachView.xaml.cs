@@ -354,7 +354,8 @@ public partial class AttachView : UserControl
             IReadOnlyList<DebugAttachmentInfo> attachments;
             try
             {
-                attachments = await Task.Run(VisualStudioHelper.GetAttachedProcesses);
+                var processNames = AttachProcesses.Select(entry => entry.Process.ProcessName).ToArray();
+                attachments = await Task.Run(() => VisualStudioHelper.GetAttachedProcesses(processNames));
             }
             finally
             {
