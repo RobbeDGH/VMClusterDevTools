@@ -6,6 +6,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
@@ -34,13 +35,28 @@
                 </StackPanel>
             </Grid>
 
+            <Grid Grid.Row="1" Margin="0,0,0,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <TextBlock Text="Current attachments" Foreground="{DynamicResource TextBrush}"
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnRefreshAttachments" Content="Refresh" DockPanel.Dock="Right"
+                            HorizontalAlignment="Right" Width="60" Padding="8,3"
+                            Click="BtnRefreshAttachments_Click"/>
+                </DockPanel>
+                <StackPanel x:Name="AttachedProcessesPanel" Grid.Row="1"/>
+            </Grid>
+
             <!-- Process categories grid -->
-            <StackPanel x:Name="AttachProcessPanel" Grid.Row="1" Margin="0,0,0,12">
+            <StackPanel x:Name="AttachProcessPanel" Grid.Row="2" Margin="0,0,0,12">
                 <!-- Populated dynamically -->
             </StackPanel>
 
             <!-- Output log -->
-            <Grid Grid.Row="2">
+            <Grid Grid.Row="3">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>

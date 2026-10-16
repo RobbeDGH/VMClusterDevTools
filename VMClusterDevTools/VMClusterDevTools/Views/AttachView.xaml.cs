@@ -26,6 +26,7 @@ public partial class AttachView : UserControl
 
     private AppConfig _appConfig = new();
     private int _attachProcessLoadVersion;
+    private int _attachmentRefreshVersion;
     private bool _isSelectingAttachAgent;
     private readonly SemaphoreSlim _visualStudioOperationGate = new(1, 1);
     private CancellationTokenSource? _indicatorRefreshCts;
@@ -53,6 +54,8 @@ public partial class AttachView : UserControl
             AttachAgentSelector.Items.Clear();
             PopulateAttachProcesses(null);
         }
+
+        _ = RefreshAttachedProcessesAsync();
     }
 
     private void AttachClusterSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -264,6 +267,7 @@ public partial class AttachView : UserControl
         try
         {
             await AttachToProcessAsync(agent, process);
+            await RefreshAttachedProcessesAsync();
         }
         finally
         {
@@ -301,6 +305,99 @@ public partial class AttachView : UserControl
 
         AttachOutputLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
         AttachOutputLog.ScrollToEnd();
+    }
+
+    private async void BtnRefreshAttachments_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshAttachedProcessesAsync();
+    }
+
+    private async Task RefreshAttachedProcessesAsync()
+    {
+        var version = ++_attachmentRefreshVersion;
+        BtnRefreshAttachments.IsEnabled = false;
+
+        try
+        {
+            await _visualStudioOperationGate.WaitAsync();
+            IReadOnlyList<DebugAttachmentInfo> attachments;
+            try
+            {
+                attachments = await Task.Run(VisualStudioHelper.GetAttachedProcesses);
+            }
+            finally
+            {
+                _visualStudioOperationGate.Release();
+            }
+
+            if (version != _attachmentRefreshVersion)
+                return;
+
+            RenderAttachedProcesses(attachments);
+        }
+        catch (Exception ex)
+        {
+            if (version == _attachmentRefreshVersion)
+            {
+                AttachedProcessesPanel.Children.Clear();
+                AttachedProcessesPanel.Children.Add(CreateAttachmentText(
+                    $"Could not read current attachments: {ex.Message}",
+                    "RedBrush"));
+            }
+        }
+        finally
+        {
+            if (version == _attachmentRefreshVersion)
+                BtnRefreshAttachments.IsEnabled = true;
+        }
+    }
+
+    private void RenderAttachedProcesses(IReadOnlyList<DebugAttachmentInfo> attachments)
+    {
+        AttachedProcessesPanel.Children.Clear();
+
+        if (attachments.Count == 0)
+        {
+            AttachedProcessesPanel.Children.Add(CreateAttachmentText("No active debugger attachments.", "SubtextBrush"));
+            return;
+        }
+
+        foreach (var group in attachments.GroupBy(attachment => new
+                 {
+                     attachment.VisualStudioProcessId,
+                     attachment.SolutionName,
+                 }))
+        {
+            var solution = string.IsNullOrWhiteSpace(group.Key.SolutionName)
+                ? "No solution"
+                : group.Key.SolutionName;
+            AttachedProcessesPanel.Children.Add(CreateAttachmentText(
+                $"Visual Studio {group.Key.VisualStudioProcessId} · {solution}",
+                "TextBrush",
+                FontWeights.SemiBold));
+
+            foreach (var attachment in group)
+            {
+                AttachedProcessesPanel.Children.Add(CreateAttachmentText(
+                    $"  {attachment.Hostname} · {attachment.ProcessName} (PID {attachment.ProcessId})",
+                    "SubtextBrush"));
+            }
+        }
+    }
+
+    private static TextBlock CreateAttachmentText(string text, string brushKey, FontWeight? fontWeight = null)
+    {
+        var textBlock = new TextBlock
+        {
+            Text = text,
+            Margin = new Thickness(0, 1, 0, 1),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        if (fontWeight is not null)
+            textBlock.FontWeight = fontWeight.Value;
+
+        textBlock.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        return textBlock;
     }
 
     private void CancelIndicatorRefresh()

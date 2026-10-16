@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using EnvDTE;
@@ -5,6 +6,13 @@ using EnvDTE80;
 using VMClusterDevTools.Models;
 
 namespace VMClusterDevTools.Services;
+
+public record DebugAttachmentInfo(
+    int VisualStudioProcessId,
+    string SolutionName,
+    string Hostname,
+    string ProcessName,
+    int ProcessId);
 
 public static class VisualStudioHelper
 {
@@ -73,6 +81,29 @@ public static class VisualStudioHelper
         target.Attach2(new Engine[] { engine });
 
         log?.Invoke($"Successfully attached to {process.DisplayName} on {agentHostname}.");
+    }
+
+    /// <summary>Gets the processes currently debugged by every running Visual Studio instance.</summary>
+    public static IReadOnlyList<DebugAttachmentInfo> GetAttachedProcesses()
+    {
+        var attachments = new List<DebugAttachmentInfo>();
+
+        foreach (var instance in GetRunningInstances())
+        {
+            var debugger = (Debugger2)instance.Dte.Debugger;
+            foreach (Process process in debugger.DebuggedProcesses)
+            {
+                var qualifier = process is Process2 process2 ? process2.TransportQualifier : string.Empty;
+                attachments.Add(new DebugAttachmentInfo(
+                    instance.Pid,
+                    Path.GetFileName(instance.Solution),
+                    ExtractHostname(qualifier),
+                    process.Name,
+                    process.ProcessID));
+            }
+        }
+
+        return attachments;
     }
 
     /// <summary>
@@ -159,6 +190,17 @@ public static class VisualStudioHelper
     {
         int idx = displayName.LastIndexOf(':');
         return idx >= 0 && int.TryParse(displayName[(idx + 1)..], out int pid) ? pid : -1;
+    }
+
+    private static string ExtractHostname(string transportQualifier)
+    {
+        if (string.IsNullOrWhiteSpace(transportQualifier))
+            return "Local";
+
+        var separatorIndex = transportQualifier.LastIndexOf(':');
+        return separatorIndex > 0 && int.TryParse(transportQualifier[(separatorIndex + 1)..], out _)
+            ? transportQualifier[..separatorIndex]
+            : transportQualifier;
     }
 
     private static string SafeGetSolution(DTE2 dte)
