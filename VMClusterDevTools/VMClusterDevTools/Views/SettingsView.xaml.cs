@@ -30,6 +30,7 @@ public partial class SettingsView : UserControl
     private Point? _actionDragStart;
     private DropInsertionAdorner? _clusterDropAdorner;
     private DropInsertionAdorner? _agentDropAdorner;
+    private DropInsertionAdorner? _actionDropAdorner;
 
     public event Action? Saved;
     public event Action? Cancelled;
@@ -565,11 +566,25 @@ public partial class SettingsView : UserControl
         e.Effects = e.Data.GetDataPresent(typeof(DeployAction))
             ? DragDropEffects.Move
             : DragDropEffects.None;
+        if (e.Effects == DragDropEffects.Move)
+        {
+            var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+            _actionDropAdorner = ShowDropInsertionMarker(
+                ActionList,
+                targetItem,
+                targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2,
+                _actionDropAdorner);
+        }
+
         e.Handled = true;
     }
 
+    private void ActionList_DragLeave(object sender, DragEventArgs e) =>
+        RemoveDropInsertionMarker(ref _actionDropAdorner);
+
     private void ActionList_Drop(object sender, DragEventArgs e)
     {
+        RemoveDropInsertionMarker(ref _actionDropAdorner);
         if (e.Data.GetData(typeof(DeployAction)) is not DeployAction action)
             return;
 
