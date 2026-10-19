@@ -39,6 +39,8 @@ public partial class LogsView : UserControl
         ("DxMs", "APIGateway", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner APIGateway\Logs\SLAPIGateway.txt", false),
         ("DxMs", "CloudGateway", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner CloudGateway\Logs\SLCcaGateway.txt", false),
         ("DxMs", "DataAPI", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner DataAPI\Logs\SLDataApi.txt", false),
+
+        ("Others", "NATS Server", @"\\{agent}\c$\Program Files\Skyline Communications\DataMiner BrokerGateway\nats-server\nats-server.log", false),
     ];
 
     private const int LogPreviewLineCount = 10_000;
