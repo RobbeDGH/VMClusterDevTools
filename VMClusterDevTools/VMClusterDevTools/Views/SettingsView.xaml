@@ -211,7 +211,13 @@
                         </Grid.RowDefinitions>
                         <ListBox x:Name="ClusterList" Grid.Row="0"
                                  SelectionChanged="ClusterList_SelectionChanged"
-                                 DisplayMemberPath="Name"/>
+                                 DisplayMemberPath="Name"
+                                 AllowDrop="True"
+                                 ToolTip="Drag clusters to reorder"
+                                 PreviewMouseLeftButtonDown="ClusterList_PreviewMouseLeftButtonDown"
+                                 PreviewMouseMove="ClusterList_PreviewMouseMove"
+                                 DragOver="ClusterList_DragOver"
+                                 Drop="ClusterList_Drop"/>
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
                             <Button Content="+ Add" Margin="0,0,4,0" Click="BtnAddCluster_Click"/>
                             <Button Content="✕ Remove" Click="BtnRemoveCluster_Click"/>
@@ -242,13 +248,23 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <ListBox x:Name="AgentList" Grid.Row="0" DisplayMemberPath="Hostname"/>
+                            <ListBox x:Name="AgentList" Grid.Row="0" DisplayMemberPath="Hostname"
+                                     SelectionChanged="AgentList_SelectionChanged"
+                                     AllowDrop="True"
+                                     ToolTip="Drag agents to reorder"
+                                     PreviewMouseLeftButtonDown="AgentList_PreviewMouseLeftButtonDown"
+                                     PreviewMouseMove="AgentList_PreviewMouseMove"
+                                     DragOver="AgentList_DragOver"
+                                     Drop="AgentList_Drop"/>
 
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button Content="+ Add" Margin="0,0,4,0" Click="BtnAddAgent_Click"/>
+                                <Button Content="Duplicate" Margin="0,0,4,0" Click="BtnDuplicateAgent_Click"/>
                                 <Button Content="✕ Remove" Margin="0,0,12,0" Click="BtnRemoveAgent_Click"/>
                                 <TextBlock Text="Hostname:" Style="{StaticResource LabelStyle}"/>
-                                <TextBox x:Name="TxtAgentName" Width="140" KeyDown="TxtAgentName_KeyDown"/>
+                                <TextBox x:Name="TxtAgentName" Width="180" IsEnabled="False"
+                                         TextChanged="TxtAgentName_TextChanged"
+                                         KeyDown="TxtAgentName_KeyDown"/>
                             </StackPanel>
                         </Grid>
 

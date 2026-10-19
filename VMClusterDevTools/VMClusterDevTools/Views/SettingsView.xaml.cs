@@ -22,7 +22,10 @@ public partial class SettingsView : UserControl
     private readonly List<DeployAction> _actions;
     private readonly ObservableCollection<ValidationResultRow> _validationResults = [];
     private bool _suppressStepEvents;
+    private bool _suppressAgentNameEvents;
     private bool _isValidatingCluster;
+    private Point? _clusterDragStart;
+    private Point? _agentDragStart;
     private Point? _actionDragStart;
 
     public event Action? Saved;
@@ -111,12 +114,15 @@ public partial class SettingsView : UserControl
         {
             TxtClusterName.Text = cluster!.Name;
             AgentList.ItemsSource = cluster.Agents;
+            AgentList.SelectedIndex = cluster.Agents.Count > 0 ? 0 : -1;
         }
         else
         {
             TxtClusterName.Text = "";
             AgentList.ItemsSource = null;
         }
+
+        UpdateAgentNameEditor();
     }
 
     private async void BtnValidateCluster_Click(object sender, RoutedEventArgs e)
@@ -236,16 +242,70 @@ public partial class SettingsView : UserControl
         ClusterList.SelectedIndex = _clusters.Count > 0 ? 0 : -1;
     }
 
+    private void ClusterList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        _clusterDragStart = e.GetPosition(ClusterList);
+
+    private void ClusterList_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_clusterDragStart is not { } start || e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        var position = e.GetPosition(ClusterList);
+        if (Math.Abs(position.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        _clusterDragStart = null;
+        if (FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext is Cluster cluster)
+            DragDrop.DoDragDrop(ClusterList, new DataObject(cluster), DragDropEffects.Move);
+    }
+
+    private void ClusterList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(Cluster))
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void ClusterList_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(typeof(Cluster)) is not Cluster cluster)
+            return;
+
+        var sourceIndex = _clusters.IndexOf(cluster);
+        if (sourceIndex < 0)
+            return;
+
+        var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+        var targetIndex = targetItem?.DataContext is Cluster targetCluster
+            ? _clusters.IndexOf(targetCluster)
+            : _clusters.Count;
+        if (targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2)
+            targetIndex++;
+
+        if (sourceIndex < targetIndex)
+            targetIndex--;
+        if (sourceIndex == targetIndex)
+            return;
+
+        _clusters.RemoveAt(sourceIndex);
+        _clusters.Insert(targetIndex, cluster);
+        ClusterList.Items.Refresh();
+        ClusterList.SelectedItem = cluster;
+    }
+
     // ── Agent ──────────────────────────────────────────────────────────────────
 
     private void BtnAddAgent_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedCluster is not { } cluster) return;
-        var name = TxtAgentName.Text.Trim();
-        if (string.IsNullOrEmpty(name)) name = "new-host";
-        cluster.Agents.Add(new Agent { Hostname = name, Enabled = true });
+        var agent = new Agent { Hostname = "new-host", Enabled = true };
+        cluster.Agents.Add(agent);
         AgentList.Items.Refresh();
-        TxtAgentName.Clear();
+        AgentList.SelectedItem = agent;
+        TxtAgentName.Focus();
+        TxtAgentName.SelectAll();
     }
 
     private void BtnRemoveAgent_Click(object sender, RoutedEventArgs e)
@@ -254,11 +314,108 @@ public partial class SettingsView : UserControl
         if (AgentList.SelectedItem is not Agent agent) return;
         cluster.Agents.Remove(agent);
         AgentList.Items.Refresh();
+        AgentList.SelectedIndex = cluster.Agents.Count > 0 ? 0 : -1;
+    }
+
+    private void BtnDuplicateAgent_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedCluster is not { } cluster || AgentList.SelectedItem is not Agent agent)
+            return;
+
+        var index = cluster.Agents.IndexOf(agent);
+        var duplicate = new Agent { Hostname = agent.Hostname, Enabled = agent.Enabled };
+        cluster.Agents.Insert(index + 1, duplicate);
+        AgentList.Items.Refresh();
+        AgentList.SelectedItem = duplicate;
+        TxtAgentName.Focus();
+        TxtAgentName.SelectAll();
+    }
+
+    private void AgentList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        UpdateAgentNameEditor();
+
+    private void UpdateAgentNameEditor()
+    {
+        _suppressAgentNameEvents = true;
+        try
+        {
+            TxtAgentName.Text = AgentList.SelectedItem is Agent agent ? agent.Hostname : "";
+            TxtAgentName.IsEnabled = AgentList.SelectedItem is Agent;
+        }
+        finally
+        {
+            _suppressAgentNameEvents = false;
+        }
+    }
+
+    private void TxtAgentName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressAgentNameEvents || AgentList.SelectedItem is not Agent agent)
+            return;
+
+        agent.Hostname = TxtAgentName.Text;
+        var index = AgentList.SelectedIndex;
+        AgentList.Items.Refresh();
+        AgentList.SelectedIndex = index;
     }
 
     private void TxtAgentName_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter) BtnAddAgent_Click(sender, e);
+        if (e.Key == Key.Enter)
+            AgentList.Focus();
+    }
+
+    private void AgentList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        _agentDragStart = e.GetPosition(AgentList);
+
+    private void AgentList_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_agentDragStart is not { } start || e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        var position = e.GetPosition(AgentList);
+        if (Math.Abs(position.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        _agentDragStart = null;
+        if (FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext is Agent agent)
+            DragDrop.DoDragDrop(AgentList, new DataObject(agent), DragDropEffects.Move);
+    }
+
+    private void AgentList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(Agent))
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void AgentList_Drop(object sender, DragEventArgs e)
+    {
+        if (SelectedCluster is not { } cluster || e.Data.GetData(typeof(Agent)) is not Agent agent)
+            return;
+
+        var sourceIndex = cluster.Agents.IndexOf(agent);
+        if (sourceIndex < 0)
+            return;
+
+        var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+        var targetIndex = targetItem?.DataContext is Agent targetAgent
+            ? cluster.Agents.IndexOf(targetAgent)
+            : cluster.Agents.Count;
+        if (targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2)
+            targetIndex++;
+
+        if (sourceIndex < targetIndex)
+            targetIndex--;
+        if (sourceIndex == targetIndex)
+            return;
+
+        cluster.Agents.RemoveAt(sourceIndex);
+        cluster.Agents.Insert(targetIndex, agent);
+        AgentList.Items.Refresh();
+        AgentList.SelectedItem = agent;
     }
 
     // ── Action ────────────────────────────────────────────────────────────────
