@@ -1,3 +1,5 @@
+using System.IO;
+using System.IO.Compression;
 using System.Text;
 using VMClusterDevTools.Models;
 
@@ -79,7 +81,7 @@ public sealed class ConfigService
                 nodeId,
                 string.IsNullOrWhiteSpace(ipAddresses) ? null : ipAddresses.Replace('|', '\n'),
                 swarmingEnabled,
-                databaseType,
+                string.IsNullOrWhiteSpace(databaseType) ? null : databaseType.Replace('|', '\n'),
                 failover,
                 string.IsNullOrWhiteSpace(softlaunch) ? null : softlaunch.Replace('|', '\n'),
                 string.IsNullOrWhiteSpace(dxMs) ? null : dxMs.Replace('|', '\n'),
@@ -128,7 +130,13 @@ public sealed class ConfigService
             }
             try {
                 $databaseXml = [xml](Get-Content -Raw -LiteralPath '{{DatabaseConfigPath}}')
-                Write-Output ("DatabaseType`t" + $databaseXml.SelectSingleNode("/*[local-name()='DataBases']/*[local-name()='DataBase'][@active='true'][1]/@type").Value)
+                $databaseTypes = @(
+                    $databaseXml.SelectNodes("/*[local-name()='DataBases']/*[local-name()='DataBase'][translate(@active,'TRUE','true')='true']/@type") |
+                    ForEach-Object { $_.Value } |
+                    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                    Sort-Object -Unique
+                )
+                Write-Output ("DatabaseType`t" + ($databaseTypes -join '|'))
             } catch {
                 $errors.Add("Database: " + $_.Exception.Message)
             }
@@ -185,8 +193,25 @@ public sealed class ConfigService
             }
             """;
 
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        return $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}";
+        var compressedScript = CompressScript(script);
+        var command = $"$bytes=[Convert]::FromBase64String('{compressedScript}');" +
+                      "$memoryStream=[IO.MemoryStream]::new($bytes);" +
+                      "$gzipStream=[IO.Compression.GzipStream]::new($memoryStream,[IO.Compression.CompressionMode]::Decompress);" +
+                      "$reader=[IO.StreamReader]::new($gzipStream,[Text.Encoding]::Unicode);" +
+                      "& ([scriptblock]::Create($reader.ReadToEnd()))";
+        return $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{command}\"";
+    }
+
+    private static string CompressScript(string script)
+    {
+        using var compressedStream = new MemoryStream();
+        using (var gzipStream = new GZipStream(compressedStream, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            var bytes = Encoding.Unicode.GetBytes(script);
+            gzipStream.Write(bytes);
+        }
+
+        return Convert.ToBase64String(compressedStream.ToArray());
     }
 
     private static bool ContainsConfigurationValue(string output) =>
