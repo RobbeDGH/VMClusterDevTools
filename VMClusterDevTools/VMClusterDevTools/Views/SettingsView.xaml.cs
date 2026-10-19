@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -27,6 +28,8 @@ public partial class SettingsView : UserControl
     private Point? _clusterDragStart;
     private Point? _agentDragStart;
     private Point? _actionDragStart;
+    private DropInsertionAdorner? _clusterDropAdorner;
+    private DropInsertionAdorner? _agentDropAdorner;
 
     public event Action? Saved;
     public event Action? Cancelled;
@@ -123,6 +126,7 @@ public partial class SettingsView : UserControl
         }
 
         UpdateAgentNameEditor();
+        UpdateDuplicateAgentWarning();
     }
 
     private async void BtnValidateCluster_Click(object sender, RoutedEventArgs e)
@@ -265,11 +269,25 @@ public partial class SettingsView : UserControl
         e.Effects = e.Data.GetDataPresent(typeof(Cluster))
             ? DragDropEffects.Move
             : DragDropEffects.None;
+        if (e.Effects == DragDropEffects.Move)
+        {
+            var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+            _clusterDropAdorner = ShowDropInsertionMarker(
+                ClusterList,
+                targetItem,
+                targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2,
+                _clusterDropAdorner);
+        }
+
         e.Handled = true;
     }
 
+    private void ClusterList_DragLeave(object sender, DragEventArgs e) =>
+        RemoveDropInsertionMarker(ref _clusterDropAdorner);
+
     private void ClusterList_Drop(object sender, DragEventArgs e)
     {
+        RemoveDropInsertionMarker(ref _clusterDropAdorner);
         if (e.Data.GetData(typeof(Cluster)) is not Cluster cluster)
             return;
 
@@ -306,6 +324,7 @@ public partial class SettingsView : UserControl
         AgentList.SelectedItem = agent;
         TxtAgentName.Focus();
         TxtAgentName.SelectAll();
+        UpdateDuplicateAgentWarning();
     }
 
     private void BtnRemoveAgent_Click(object sender, RoutedEventArgs e)
@@ -315,6 +334,7 @@ public partial class SettingsView : UserControl
         cluster.Agents.Remove(agent);
         AgentList.Items.Refresh();
         AgentList.SelectedIndex = cluster.Agents.Count > 0 ? 0 : -1;
+        UpdateDuplicateAgentWarning();
     }
 
     private void BtnDuplicateAgent_Click(object sender, RoutedEventArgs e)
@@ -329,6 +349,7 @@ public partial class SettingsView : UserControl
         AgentList.SelectedItem = duplicate;
         TxtAgentName.Focus();
         TxtAgentName.SelectAll();
+        UpdateDuplicateAgentWarning();
     }
 
     private void AgentList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -357,6 +378,7 @@ public partial class SettingsView : UserControl
         var index = AgentList.SelectedIndex;
         AgentList.Items.Refresh();
         AgentList.SelectedIndex = index;
+        UpdateDuplicateAgentWarning();
     }
 
     private void TxtAgentName_KeyDown(object sender, KeyEventArgs e)
@@ -388,11 +410,25 @@ public partial class SettingsView : UserControl
         e.Effects = e.Data.GetDataPresent(typeof(Agent))
             ? DragDropEffects.Move
             : DragDropEffects.None;
+        if (e.Effects == DragDropEffects.Move)
+        {
+            var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+            _agentDropAdorner = ShowDropInsertionMarker(
+                AgentList,
+                targetItem,
+                targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2,
+                _agentDropAdorner);
+        }
+
         e.Handled = true;
     }
 
+    private void AgentList_DragLeave(object sender, DragEventArgs e) =>
+        RemoveDropInsertionMarker(ref _agentDropAdorner);
+
     private void AgentList_Drop(object sender, DragEventArgs e)
     {
+        RemoveDropInsertionMarker(ref _agentDropAdorner);
         if (SelectedCluster is not { } cluster || e.Data.GetData(typeof(Agent)) is not Agent agent)
             return;
 
@@ -416,6 +452,21 @@ public partial class SettingsView : UserControl
         cluster.Agents.Insert(targetIndex, agent);
         AgentList.Items.Refresh();
         AgentList.SelectedItem = agent;
+    }
+
+    private void UpdateDuplicateAgentWarning()
+    {
+        if (SelectedCluster is not { } cluster)
+        {
+            DuplicateAgentWarning.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var duplicateNames = GetDuplicateAgentNames(cluster);
+        DuplicateAgentWarning.Text = duplicateNames.Count == 0
+            ? ""
+            : $"Duplicate agent hostname{(duplicateNames.Count == 1 ? "" : "s")}: {string.Join(", ", duplicateNames)}. Resolve before saving.";
+        DuplicateAgentWarning.Visibility = duplicateNames.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ── Action ────────────────────────────────────────────────────────────────
@@ -544,6 +595,32 @@ public partial class SettingsView : UserControl
         ActionList.SelectedItem = action;
     }
 
+    private DropInsertionAdorner? ShowDropInsertionMarker(
+        ListBox listBox,
+        ListBoxItem? targetItem,
+        bool insertAfter,
+        DropInsertionAdorner? currentAdorner)
+    {
+        RemoveDropInsertionMarker(ref currentAdorner);
+        var adornerLayer = AdornerLayer.GetAdornerLayer(listBox);
+        if (adornerLayer is null)
+            return null;
+
+        var brush = TryFindResource("AccentBrush") as Brush ?? Brushes.DodgerBlue;
+        currentAdorner = new DropInsertionAdorner(listBox, targetItem, insertAfter, brush);
+        adornerLayer.Add(currentAdorner);
+        return currentAdorner;
+    }
+
+    private static void RemoveDropInsertionMarker(ref DropInsertionAdorner? adorner)
+    {
+        if (adorner is null)
+            return;
+
+        AdornerLayer.GetAdornerLayer(adorner.AdornedElement)?.Remove(adorner);
+        adorner = null;
+    }
+
     private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
     {
         while (child is not null)
@@ -555,6 +632,42 @@ public partial class SettingsView : UserControl
         }
 
         return null;
+    }
+
+    private sealed class DropInsertionAdorner : Adorner
+    {
+        private readonly ListBoxItem? _targetItem;
+        private readonly bool _insertAfter;
+        private readonly Pen _pen;
+
+        public DropInsertionAdorner(ListBox listBox, ListBoxItem? targetItem, bool insertAfter, Brush brush)
+            : base(listBox)
+        {
+            _targetItem = targetItem;
+            _insertAfter = insertAfter;
+            _pen = new Pen(brush, 2);
+            _pen.Freeze();
+            IsHitTestVisible = false;
+        }
+
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            var listBox = (ListBox)AdornedElement;
+            var y = 2d;
+            if (_targetItem is not null)
+            {
+                var targetPosition = _targetItem.TransformToAncestor(listBox).Transform(new Point());
+                y = targetPosition.Y + (_insertAfter ? _targetItem.ActualHeight : 0);
+            }
+            else if (listBox.Items.Count > 0 &&
+                     listBox.ItemContainerGenerator.ContainerFromIndex(listBox.Items.Count - 1) is ListBoxItem lastItem)
+            {
+                var lastPosition = lastItem.TransformToAncestor(listBox).Transform(new Point());
+                y = lastPosition.Y + lastItem.ActualHeight;
+            }
+
+            drawingContext.DrawLine(_pen, new Point(4, y), new Point(Math.Max(4, listBox.ActualWidth - 4), y));
+        }
     }
 
     // ── Step ──────────────────────────────────────────────────────────────────
@@ -769,17 +882,7 @@ public partial class SettingsView : UserControl
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
         var duplicateAgents = _clusters
-            .Select(cluster => new
-            {
-                ClusterName = cluster.Name,
-                AgentNames = cluster.Agents
-                    .Select(agent => agent.Hostname.Trim())
-                    .Where(hostname => hostname.Length > 0)
-                    .GroupBy(hostname => hostname, StringComparer.OrdinalIgnoreCase)
-                    .Where(group => group.Count() > 1)
-                    .Select(group => group.Key)
-                    .ToList(),
-            })
+            .Select(cluster => new DuplicateAgentNames(cluster.Name, GetDuplicateAgentNames(cluster)))
             .Where(cluster => cluster.AgentNames.Count > 0)
             .ToList();
 
@@ -803,6 +906,19 @@ public partial class SettingsView : UserControl
         _config.Save(_configPath);
         Saved?.Invoke();
     }
+
+    private static List<string> GetDuplicateAgentNames(Cluster cluster)
+    {
+        return cluster.Agents
+            .Select(agent => agent.Hostname.Trim())
+            .Where(hostname => hostname.Length > 0)
+            .GroupBy(hostname => hostname, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToList();
+    }
+
+    private sealed record DuplicateAgentNames(string ClusterName, List<string> AgentNames);
 
     private void BtnCancel_Click(object sender, RoutedEventArgs e)
     {

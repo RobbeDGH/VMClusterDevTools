@@ -217,6 +217,7 @@
                                  PreviewMouseLeftButtonDown="ClusterList_PreviewMouseLeftButtonDown"
                                  PreviewMouseMove="ClusterList_PreviewMouseMove"
                                  DragOver="ClusterList_DragOver"
+                                 DragLeave="ClusterList_DragLeave"
                                  Drop="ClusterList_Drop"/>
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
                             <Button Content="+ Add" Margin="0,0,4,0" Click="BtnAddCluster_Click"/>
@@ -227,6 +228,7 @@
                     <!-- Agents detail -->
                     <Grid Grid.Column="2">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="2*"/>
                             <RowDefinition x:Name="ValidationResultsSplitterRow" Height="0"/>
@@ -242,7 +244,12 @@
                             <TextBox x:Name="TxtClusterName" TextChanged="TxtClusterName_TextChanged"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1">
+                        <TextBlock x:Name="DuplicateAgentWarning" Grid.Row="1"
+                                   Foreground="{DynamicResource RedBrush}" FontSize="11"
+                                   FontWeight="SemiBold" Margin="0,0,0,8"
+                                   TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                        <Grid Grid.Row="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
@@ -255,6 +262,7 @@
                                      PreviewMouseLeftButtonDown="AgentList_PreviewMouseLeftButtonDown"
                                      PreviewMouseMove="AgentList_PreviewMouseMove"
                                      DragOver="AgentList_DragOver"
+                                     DragLeave="AgentList_DragLeave"
                                      Drop="AgentList_Drop"/>
 
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
@@ -268,12 +276,12 @@
                             </StackPanel>
                         </Grid>
 
-                        <GridSplitter x:Name="ValidationResultsSplitter" Grid.Row="2" Height="6"
+                        <GridSplitter x:Name="ValidationResultsSplitter" Grid.Row="3" Height="6"
                                       HorizontalAlignment="Stretch"
                                       Background="Transparent" Cursor="SizeNS"
                                       Visibility="Collapsed"/>
 
-                        <DataGrid x:Name="ValidationResults" Grid.Row="3" Margin="0,4,0,0"
+                        <DataGrid x:Name="ValidationResults" Grid.Row="4" Margin="0,4,0,0"
                                   AutoGenerateColumns="False" CanUserAddRows="False"
                                   CanUserDeleteRows="False" CanUserResizeRows="False"
                                   CanUserSortColumns="False" IsReadOnly="True"
