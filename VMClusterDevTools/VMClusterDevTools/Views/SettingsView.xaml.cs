@@ -28,9 +28,11 @@ public partial class SettingsView : UserControl
     private Point? _clusterDragStart;
     private Point? _agentDragStart;
     private Point? _actionDragStart;
+    private Point? _stepDragStart;
     private DropInsertionAdorner? _clusterDropAdorner;
     private DropInsertionAdorner? _agentDropAdorner;
     private DropInsertionAdorner? _actionDropAdorner;
+    private DropInsertionAdorner? _stepDropAdorner;
 
     public event Action? Saved;
     public event Action? Cancelled;
@@ -689,6 +691,73 @@ public partial class SettingsView : UserControl
 
     private void StepList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         => UpdateStepEditor();
+
+    private void StepList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        _stepDragStart = e.GetPosition(StepList);
+
+    private void StepList_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_stepDragStart is not { } start || e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        var position = e.GetPosition(StepList);
+        if (Math.Abs(position.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        _stepDragStart = null;
+        if (FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext is ActionStep step)
+            DragDrop.DoDragDrop(StepList, new DataObject(typeof(ActionStep), step), DragDropEffects.Move);
+    }
+
+    private void StepList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(ActionStep))
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        if (e.Effects == DragDropEffects.Move)
+        {
+            var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+            _stepDropAdorner = ShowDropInsertionMarker(
+                StepList,
+                targetItem,
+                targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2,
+                _stepDropAdorner);
+        }
+
+        e.Handled = true;
+    }
+
+    private void StepList_DragLeave(object sender, DragEventArgs e) =>
+        RemoveDropInsertionMarker(ref _stepDropAdorner);
+
+    private void StepList_Drop(object sender, DragEventArgs e)
+    {
+        RemoveDropInsertionMarker(ref _stepDropAdorner);
+        if (SelectedAction is not { } action || e.Data.GetData(typeof(ActionStep)) is not ActionStep step)
+            return;
+
+        var sourceIndex = action.Steps.IndexOf(step);
+        if (sourceIndex < 0)
+            return;
+
+        var targetItem = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+        var targetIndex = targetItem?.DataContext is ActionStep targetStep
+            ? action.Steps.IndexOf(targetStep)
+            : action.Steps.Count;
+        if (targetItem is not null && e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2)
+            targetIndex++;
+
+        if (sourceIndex < targetIndex)
+            targetIndex--;
+        if (sourceIndex == targetIndex)
+            return;
+
+        action.Steps.RemoveAt(sourceIndex);
+        action.Steps.Insert(targetIndex, step);
+        StepList.Items.Refresh();
+        StepList.SelectedItem = step;
+    }
 
     private void UpdateStepEditor()
     {

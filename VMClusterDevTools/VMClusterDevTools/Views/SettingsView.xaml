@@ -435,7 +435,14 @@
 
                             <ListBox x:Name="StepList" Grid.Row="0"
                                      SelectionChanged="StepList_SelectionChanged"
-                                     DisplayMemberPath="Name"/>
+                                     DisplayMemberPath="Name"
+                                     AllowDrop="True"
+                                     ToolTip="Drag steps to reorder"
+                                     PreviewMouseLeftButtonDown="StepList_PreviewMouseLeftButtonDown"
+                                     PreviewMouseMove="StepList_PreviewMouseMove"
+                                     DragOver="StepList_DragOver"
+                                     DragLeave="StepList_DragLeave"
+                                     Drop="StepList_Drop"/>
 
                             <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch"
                                           Background="Transparent" Cursor="SizeNS"/>
