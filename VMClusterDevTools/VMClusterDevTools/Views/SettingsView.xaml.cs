@@ -768,6 +768,35 @@ public partial class SettingsView : UserControl
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
+        var duplicateAgents = _clusters
+            .Select(cluster => new
+            {
+                ClusterName = cluster.Name,
+                AgentNames = cluster.Agents
+                    .Select(agent => agent.Hostname.Trim())
+                    .Where(hostname => hostname.Length > 0)
+                    .GroupBy(hostname => hostname, StringComparer.OrdinalIgnoreCase)
+                    .Where(group => group.Count() > 1)
+                    .Select(group => group.Key)
+                    .ToList(),
+            })
+            .Where(cluster => cluster.AgentNames.Count > 0)
+            .ToList();
+
+        if (duplicateAgents.Count > 0)
+        {
+            var details = string.Join(
+                Environment.NewLine,
+                duplicateAgents.Select(cluster =>
+                    $"{cluster.ClusterName}: {string.Join(", ", cluster.AgentNames)}"));
+            MessageBox.Show(
+                $"Duplicate agent hostnames must be resolved before saving:{Environment.NewLine}{Environment.NewLine}{details}",
+                "Duplicate agent hostnames",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
         _config.PsExecPath = TxtPsExecPath.Text.Trim();
         _config.Clusters = _clusters;
         _config.Actions = _actions;
