@@ -387,6 +387,7 @@ public partial class ConfigView : UserControl
 
         public ConfigValueTextBlock()
         {
+            Padding = new Thickness(6, 3, 6, 3);
             VerticalAlignment = VerticalAlignment.Center;
             TextWrapping = TextWrapping.Wrap;
         }
