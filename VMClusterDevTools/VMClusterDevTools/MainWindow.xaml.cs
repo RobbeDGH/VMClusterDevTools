@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DeployPage.ClusterChanged += OnClusterChanged;
+        DeployPage.ConfigureActionRequested += ConfigureDeployAction;
         HealthPage.ClusterChanged += OnClusterChanged;
         LogsPage.ClusterChanged += OnClusterChanged;
         UpgradePage.ClusterChanged += OnClusterChanged;
@@ -129,6 +130,17 @@ public partial class MainWindow : Window
     }
 
     private void ApplyThemeFromSettings(string theme) => ApplyTheme(theme);
+
+    private void ConfigureDeployAction(DeployAction action)
+    {
+        var actionIndex = _appConfig.Actions.IndexOf(action);
+        if (actionIndex < 0)
+            return;
+
+        NavigateTo("settings");
+        if (SettingsHost.Child is SettingsView settingsView)
+            settingsView.SelectAction(actionIndex);
+    }
 
     private void OnClusterChanged(Cluster? cluster)
     {

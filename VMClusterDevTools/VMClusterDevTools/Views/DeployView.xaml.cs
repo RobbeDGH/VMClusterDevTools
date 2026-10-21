@@ -25,6 +25,7 @@ public partial class DeployView : UserControl
     public static string LastBuildConfigPath => Path.Combine(AppDataPaths.CacheDirectory, ".last-build-config");
 
     public event Action<Cluster?>? ClusterChanged;
+    public event Action<DeployAction>? ConfigureActionRequested;
 
     public DeployView()
     {
@@ -101,6 +102,16 @@ public partial class DeployView : UserControl
     }
 
     private void ActionToggle_Changed(object sender, RoutedEventArgs e) => SaveLastActions();
+
+    private void ConfigureAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Parent: ContextMenu contextMenu } &&
+            contextMenu.PlacementTarget is FrameworkElement { DataContext: DeployAction action })
+        {
+            ConfigureActionRequested?.Invoke(action);
+        }
+    }
+
     private void BtnActionSelectAll_Click(object sender, RoutedEventArgs e) => SetAllActions(true);
     private void BtnActionSelectNone_Click(object sender, RoutedEventArgs e) => SetAllActions(false);
 

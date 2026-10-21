@@ -180,7 +180,7 @@
         </Grid.RowDefinitions>
 
         <!-- Tabs -->
-        <TabControl Grid.Row="0">
+        <TabControl x:Name="SettingsTabControl" Grid.Row="0">
 
             <!-- ── General ── -->
             <TabItem Header="General">
@@ -377,7 +377,7 @@
             </TabItem>
 
             <!-- ── Actions ── -->
-            <TabItem Header="Actions">
+            <TabItem x:Name="ActionsTab" Header="Actions">
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="230"/>

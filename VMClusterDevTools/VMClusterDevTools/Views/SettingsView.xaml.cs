@@ -68,6 +68,16 @@ public partial class SettingsView : UserControl
         UpdateThemeButton(isDarkTheme);
     }
 
+    public void SelectAction(int index)
+    {
+        if (index < 0 || index >= _actions.Count)
+            return;
+
+        SettingsTabControl.SelectedItem = ActionsTab;
+        ActionList.SelectedIndex = index;
+        ActionList.ScrollIntoView(_actions[index]);
+    }
+
     private void UpdateThemeButton(bool isDark)
     {
         BtnThemeToggle.Content = isDark ? "☀ Switch to light mode" : "🌙 Switch to dark mode";
