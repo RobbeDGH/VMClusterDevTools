@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -10,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using VMClusterDevTools.Models;
+using VMClusterDevTools.Services;
 using IOPath = System.IO.Path;
 
 namespace VMClusterDevTools.Views;
@@ -119,7 +119,7 @@ public partial class UpgradeView : UserControl
             return;
         }
 
-        var options = await Task.Run(() => FindUpgrades(cluster.Agents));
+        var options = await FindUpgradesAsync(cluster.Agents);
         if (version != _loadVersion)
             return;
 
@@ -156,24 +156,25 @@ public partial class UpgradeView : UserControl
         var upgrade = _selectedUpgrade;
         var version = ++_loadVersion;
         ClearTimeline("Loading progress logs...");
-        var timelines = await Task.Run(() => LoadTimelines(cluster, upgrade));
+        var timelines = await LoadTimelinesAsync(cluster, upgrade);
         if (version != _loadVersion)
             return;
 
         RenderTimelines(timelines);
     }
 
-    private static List<UpgradeOption> FindUpgrades(IEnumerable<Agent> agents)
+    private static async Task<List<UpgradeOption>> FindUpgradesAsync(IEnumerable<Agent> agents)
     {
-        var discoveredUpgrades = new ConcurrentBag<(string DirectoryName, DateTimeOffset? StartTimestamp, DateTimeOffset LastWriteTime)>();
-
-        Parallel.ForEach(agents, agent =>
+        var upgradeLists = await Task.WhenAll(agents.Select(async agent =>
         {
-            foreach (var upgrade in FindUpgradesOnAgent(agent.Hostname))
-                discoveredUpgrades.Add(upgrade);
-        });
+            var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
+            return reachability.IsReachable
+                ? await Task.Run(() => FindUpgradesOnAgent(agent.Hostname))
+                : [];
+        }));
 
-        return discoveredUpgrades
+        return upgradeLists
+            .SelectMany(upgrades => upgrades)
             .GroupBy(upgrade => upgrade.DirectoryName, StringComparer.OrdinalIgnoreCase)
             .Select(group => new
             {
@@ -251,34 +252,42 @@ public partial class UpgradeView : UserControl
         return null;
     }
 
-    private static List<NodeTimeline> LoadTimelines(Cluster cluster, UpgradeOption upgrade)
+    private static async Task<List<NodeTimeline>> LoadTimelinesAsync(Cluster cluster, UpgradeOption upgrade)
     {
-        var result = new List<NodeTimeline>();
-        foreach (var agent in cluster.Agents)
+        var timelines = await Task.WhenAll(cluster.Agents.Select(async agent =>
         {
-            var path = IOPath.Combine(
-                UpgradeRootTemplate.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase),
-                upgrade.DirectoryName,
-                "progress.log");
+            var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
+            if (!reachability.IsReachable)
+                return new NodeTimeline(agent.Hostname, null, []);
 
-            try
-            {
-                if (File.Exists(path))
-                    result.Add(new NodeTimeline(agent.Hostname, path, ParseProgressLog(File.ReadLines(path))));
-                else
-                    result.Add(new NodeTimeline(agent.Hostname, null, []));
-            }
-            catch (IOException)
-            {
-                result.Add(new NodeTimeline(agent.Hostname, null, []));
-            }
-            catch (UnauthorizedAccessException)
-            {
-                result.Add(new NodeTimeline(agent.Hostname, null, []));
-            }
+            return await Task.Run(() => LoadTimeline(agent, upgrade));
+        }));
+
+        return timelines.ToList();
+    }
+
+    private static NodeTimeline LoadTimeline(Agent agent, UpgradeOption upgrade)
+    {
+        var path = IOPath.Combine(
+            UpgradeRootTemplate.Replace("{agent}", agent.Hostname, StringComparison.OrdinalIgnoreCase),
+            upgrade.DirectoryName,
+            "progress.log");
+
+        try
+        {
+            return File.Exists(path)
+                ? new NodeTimeline(agent.Hostname, path, ParseProgressLog(File.ReadLines(path)))
+                : new NodeTimeline(agent.Hostname, null, []);
+        }
+        catch (IOException)
+        {
+            return new NodeTimeline(agent.Hostname, null, []);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new NodeTimeline(agent.Hostname, null, []);
         }
 
-        return result;
     }
 
     private static List<Phase> ParseProgressLog(IEnumerable<string> lines)

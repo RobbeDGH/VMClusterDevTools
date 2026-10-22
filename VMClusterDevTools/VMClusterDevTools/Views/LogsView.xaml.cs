@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -11,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using VMClusterDevTools.Models;
+using VMClusterDevTools.Services;
 
 namespace VMClusterDevTools.Views;
 
@@ -191,6 +191,16 @@ public partial class LogsView : UserControl
             LogFilesLoadingProgress.Value = completed;
             LogFilesLoadingText.Text = $"Loading log files ({completed}/{LogFiles.Length})...";
         });
+        var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
+        if (version != _logFileLoadVersion)
+            return;
+
+        if (!reachability.IsReachable)
+        {
+            LogFilesLoadingText.Text = $"Agent is unreachable: {reachability.Detail}";
+            return;
+        }
+
         var files = await Task.Run(() => DiscoverLogFiles(agent.Hostname, progress));
         if (version != _logFileLoadVersion)
             return;
@@ -945,18 +955,9 @@ public partial class LogsView : UserControl
     private static async Task<LogFileTargetCheck> CheckLogFileTargetAsync(Agent agent, string agentRelativePath)
     {
         var path = BuildAgentPath(agent.Hostname, agentRelativePath);
-        using var ping = new Ping();
-        try
-        {
-            var reply = await ping.SendPingAsync(agent.Hostname, 1000);
-            if (reply.Status != IPStatus.Success)
-                return new LogFileTargetCheck(agent.Hostname, path, false, $"agent unreachable ({reply.Status})");
-        }
-        catch (PingException ex)
-        {
-            return new LogFileTargetCheck(agent.Hostname, path, false,
-                $"agent unreachable ({ex.InnerException?.Message ?? ex.Message})");
-        }
+        var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
+        if (!reachability.IsReachable)
+            return new LogFileTargetCheck(agent.Hostname, path, false, $"agent unreachable ({reachability.Detail})");
 
         try
         {

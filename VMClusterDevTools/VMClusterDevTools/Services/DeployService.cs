@@ -1,5 +1,4 @@
 using System.IO;
-using System.Net.NetworkInformation;
 using System.Threading;
 using VMClusterDevTools.Models;
 
@@ -239,27 +238,17 @@ public class DeployService
 
     private static async Task<bool> CheckAgentReachabilityAsync(string hostname, Action<string> log, CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
         log($"Checking reachability of {hostname} ...");
 
-        using var ping = new Ping();
-        try
+        var result = await AgentReachability.CheckAsync(hostname, ct);
+        if (result.IsReachable)
         {
-            var reply = await ping.SendPingAsync(hostname, 1000);
-            if (reply.Status == IPStatus.Success)
-            {
-                log($"  ✔ Agent reachable ({reply.RoundtripTime} ms).");
-                return true;
-            }
+            log($"  ✔ Agent reachable ({result.Detail}).");
+            return true;
+        }
 
-            log($"  ✘ Agent is unreachable ({reply.Status}). Skipping actions.");
-            return false;
-        }
-        catch (PingException ex)
-        {
-            log($"  ✘ Agent is unreachable: {ex.InnerException?.Message ?? ex.Message}. Skipping actions.");
-            return false;
-        }
+        log($"  ✘ Agent is unreachable: {result.Detail}. Skipping actions.");
+        return false;
     }
 
     private async Task ExecuteDirectoryCopyAsync(DirectoryCopyStep step, Agent agent, Action<string> log, CancellationToken ct)

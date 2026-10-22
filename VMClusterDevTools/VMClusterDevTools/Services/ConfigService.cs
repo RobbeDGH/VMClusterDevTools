@@ -36,6 +36,11 @@ public sealed class ConfigService
     {
         try
         {
+            var reachability = await AgentReachability.CheckAsync(hostname, ct);
+            if (!reachability.IsReachable)
+                return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, null,
+                    $"Agent is unreachable: {reachability.Detail}");
+
             var arguments = BuildPowerShellArguments();
             var command = $"powershell.exe {arguments}";
             var result = await _remoteCommandRunner.RunPowerShellAsync(hostname, arguments, ct);

@@ -212,6 +212,17 @@ public partial class AttachView : UserControl
         CancellationToken ct)
     {
         var hostname = agent.Hostname;
+        var reachability = await AgentReachability.CheckAsync(hostname, ct);
+        if (!reachability.IsReachable)
+        {
+            foreach (var (indicator, _) in indicators)
+            {
+                indicator.Text = "\u2718";
+                indicator.SetResourceReference(TextBlock.ForegroundProperty, "RedBrush");
+            }
+
+            return;
+        }
 
         foreach (var (indicator, process) in indicators)
         {
@@ -281,6 +292,13 @@ public partial class AttachView : UserControl
     {
         try
         {
+            var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
+            if (!reachability.IsReachable)
+            {
+                LogAttach($"{agent.Hostname} is unreachable: {reachability.Detail}");
+                return;
+            }
+
             await _visualStudioOperationGate.WaitAsync();
             try
             {
