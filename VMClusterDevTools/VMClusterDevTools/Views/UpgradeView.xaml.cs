@@ -48,6 +48,7 @@ public partial class UpgradeView : UserControl
     {
         public override string ToString() => DisplayName;
     }
+    private sealed record UpgradeDiscovery(List<UpgradeOption> Options, List<string> UnreachableNodes);
     private sealed record Step(
         string Name,
         DateTime Start,
@@ -57,7 +58,7 @@ public partial class UpgradeView : UserControl
     private sealed record CustomAction(string Name, DateTime Start, DateTime? End);
     private sealed record ServiceOperation(string Name, DateTime Start, DateTime? End);
     private sealed record Phase(string Name, DateTime Start, DateTime? End, List<Step> Steps);
-    private sealed record NodeTimeline(string NodeName, string? ProgressLogPath, List<Phase> Phases);
+    private sealed record NodeTimeline(string NodeName, string? ProgressLogPath, List<Phase> Phases, string? UnreachableDetail = null);
 
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
@@ -119,10 +120,11 @@ public partial class UpgradeView : UserControl
             return;
         }
 
-        var options = await FindUpgradesAsync(cluster.Agents);
+        var discovery = await FindUpgradesAsync(cluster.Agents);
         if (version != _loadVersion)
             return;
 
+        var options = discovery.Options;
         UpgradeSelector.ItemsSource = options;
         var selectedUpgrade = options.FirstOrDefault(option =>
             string.Equals(option.DirectoryName, selectedDirectoryName, StringComparison.OrdinalIgnoreCase))
@@ -130,7 +132,7 @@ public partial class UpgradeView : UserControl
 
         UpgradeSelector.SelectedItem = selectedUpgrade;
         if (selectedUpgrade is null)
-            ClearTimeline("No upgrade logs found in the selected cluster.");
+            ClearTimeline($"No upgrade logs found in the selected cluster.{FormatUnreachableNodes(discovery.UnreachableNodes)}");
     }
 
     private async void UpgradeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -163,18 +165,19 @@ public partial class UpgradeView : UserControl
         RenderTimelines(timelines);
     }
 
-    private static async Task<List<UpgradeOption>> FindUpgradesAsync(IEnumerable<Agent> agents)
+    private static async Task<UpgradeDiscovery> FindUpgradesAsync(IEnumerable<Agent> agents)
     {
-        var upgradeLists = await Task.WhenAll(agents.Select(async agent =>
+        var agentDiscoveries = await Task.WhenAll(agents.Select(async agent =>
         {
             var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
-            return reachability.IsReachable
+            var upgrades = reachability.IsReachable
                 ? await Task.Run(() => FindUpgradesOnAgent(agent.Hostname))
                 : [];
+            return (Upgrades: upgrades, UnreachableNode: reachability.IsReachable ? null : agent.Hostname);
         }));
 
-        return upgradeLists
-            .SelectMany(upgrades => upgrades)
+        var options = agentDiscoveries
+            .SelectMany(discovery => discovery.Upgrades)
             .GroupBy(upgrade => upgrade.DirectoryName, StringComparer.OrdinalIgnoreCase)
             .Select(group => new
             {
@@ -193,6 +196,13 @@ public partial class UpgradeView : UserControl
                     : $"{upgrade.StartTimestamp.Value:yyyy-MM-dd HH:mm:ss} · {upgrade.DirectoryName}",
                 upgrade.DirectoryName))
             .ToList();
+
+        var unreachableNodes = agentDiscoveries
+            .Where(discovery => discovery.UnreachableNode is not null)
+            .Select(discovery => discovery.UnreachableNode!)
+            .ToList();
+
+        return new UpgradeDiscovery(options, unreachableNodes);
     }
 
     private static IEnumerable<(string DirectoryName, DateTimeOffset? StartTimestamp, DateTimeOffset LastWriteTime)> FindUpgradesOnAgent(string agent)
@@ -258,7 +268,7 @@ public partial class UpgradeView : UserControl
         {
             var reachability = await AgentReachability.CheckAsync(agent.Hostname, CancellationToken.None);
             if (!reachability.IsReachable)
-                return new NodeTimeline(agent.Hostname, null, []);
+                return new NodeTimeline(agent.Hostname, null, [], reachability.Detail);
 
             return await Task.Run(() => LoadTimeline(agent, upgrade));
         }));
@@ -449,7 +459,8 @@ public partial class UpgradeView : UserControl
                 timeline.ProgressLogPath,
                 _showStartup
                     ? timeline.Phases
-                    : timeline.Phases.Where(phase => !IsStartupPhase(phase)).ToList()))
+                    : timeline.Phases.Where(phase => !IsStartupPhase(phase)).ToList(),
+                timeline.UnreachableDetail))
             .ToList();
         var allPhases = visibleTimelines.SelectMany(timeline => timeline.Phases).ToList();
         if (allPhases.Count == 0)
@@ -462,7 +473,7 @@ public partial class UpgradeView : UserControl
             TimelineContentGrid.Height = 80;
             TimelineLabelsCanvas.Width = LabelWidth;
             TimelineLabelsCanvas.Height = 80;
-            UpgradeStatus.Text = "No phases were found in the selected progress logs.";
+            UpgradeStatus.Text = $"No phases were found in the selected progress logs.{GetUnreachableStatus(timelines)}";
             return;
         }
 
@@ -499,7 +510,13 @@ public partial class UpgradeView : UserControl
             if (timeline.ProgressLogPath is not null)
                 AddProgressLogButton(timeline.ProgressLogPath, y + 58);
 
-            AddLabelText(FormatNodeDuration(timeline.Phases), 12, y + 44, 10, FontWeights.Normal, "SubtextBrush");
+            AddLabelText(
+                timeline.UnreachableDetail is null ? FormatNodeDuration(timeline.Phases) : "Unreachable",
+                12,
+                y + 44,
+                10,
+                timeline.UnreachableDetail is null ? FontWeights.Normal : FontWeights.SemiBold,
+                timeline.UnreachableDetail is null ? "SubtextBrush" : "RedBrush");
             AddLine(0, y + 43, timelineWidth, y + 43, "Surface3Brush", 1);
 
             foreach (var phase in timeline.Phases.Select((value, index) => (value, index)))
@@ -620,7 +637,24 @@ public partial class UpgradeView : UserControl
             rowTop += GetTimelineRowHeight(timeline);
         }
 
-        UpgradeStatus.Text = $"{visibleTimelines.Count} node(s), {allPhases.Count} phase(s).";
+        UpgradeStatus.Text = $"{visibleTimelines.Count} node(s), {allPhases.Count} phase(s).{GetUnreachableStatus(timelines)}";
+    }
+
+    private static string GetUnreachableStatus(IEnumerable<NodeTimeline> timelines)
+    {
+        var unreachableNodes = timelines
+            .Where(timeline => timeline.UnreachableDetail is not null)
+            .Select(timeline => timeline.NodeName)
+            .ToList();
+        return FormatUnreachableNodes(unreachableNodes);
+    }
+
+    private static string FormatUnreachableNodes(IEnumerable<string> nodes)
+    {
+        var unreachableNodes = nodes.ToList();
+        return unreachableNodes.Count == 0
+            ? ""
+            : $" Unreachable: {string.Join(", ", unreachableNodes)}.";
     }
 
     private static bool IsStartupPhase(Phase phase) =>
@@ -896,9 +930,11 @@ public partial class UpgradeView : UserControl
             Width = 92,
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)FindResource("TextBrush"),
+            Foreground = (Brush)FindResource(timeline.UnreachableDetail is null ? "TextBrush" : "RedBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            ToolTip = timeline.NodeName,
+            ToolTip = timeline.UnreachableDetail is null
+                ? timeline.NodeName
+                : $"{timeline.NodeName}: unreachable ({timeline.UnreachableDetail})",
         };
         Canvas.SetLeft(block, 12);
         Canvas.SetTop(block, top);
