@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using VMClusterDevTools.Models;
 using VMClusterDevTools.Services;
 using IOPath = System.IO.Path;
@@ -43,6 +44,27 @@ public partial class UpgradeView : UserControl
     private static readonly Regex s_serviceEnd = new(
         @"Service\s+stopped:\s*(.+)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex s_timestamp = new(
+        @"(?<!\d)(\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}[:.]\d{2}[:.]\d{2}(?:[.,]\d{1,7})?)(?!\d)",
+        RegexOptions.Compiled);
+    private static readonly string[] s_timestampFormats =
+    [
+        "yyyy-MM-dd HH:mm:ss.fffffff",
+        "yyyy-MM-dd HH:mm:ss.fff",
+        "yyyy-MM-dd HH.mm.ss.fffffff",
+        "yyyy-MM-dd HH.mm.ss.fff",
+        "yyyy/MM/dd HH:mm:ss.fffffff",
+        "yyyy/MM/dd HH:mm:ss.fff",
+        "yyyy/MM/dd HH.mm.ss.fffffff",
+        "yyyy/MM/dd HH.mm.ss.fff",
+        "yyyy-MM-ddTHH:mm:ss.fffffff",
+        "yyyy-MM-ddTHH:mm:ss.fff",
+        "yyyy-MM-dd HH:mm:ss",
+        "yyyy-MM-dd HH.mm.ss",
+        "yyyy/MM/dd HH:mm:ss",
+        "yyyy/MM/dd HH.mm.ss",
+        "yyyy-MM-ddTHH:mm:ss",
+    ];
 
     private sealed record UpgradeOption(string DisplayName, string DirectoryName)
     {
@@ -63,6 +85,8 @@ public partial class UpgradeView : UserControl
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
     private UpgradeOption? _selectedUpgrade;
+    private string? _selectedFolder;
+    private LogSource _activeSource = LogSource.Cluster;
     private int _loadVersion;
     private readonly ScaleTransform _zoomTransform = new(1, 1);
     private List<NodeTimeline>? _renderedTimelines;
@@ -75,6 +99,12 @@ public partial class UpgradeView : UserControl
     private double _panStartVerticalOffset;
     public event Action<Cluster?>? ClusterChanged;
 
+    private enum LogSource
+    {
+        Cluster,
+        LocalFolder,
+    }
+
     public UpgradeView()
     {
         InitializeComponent();
@@ -84,6 +114,9 @@ public partial class UpgradeView : UserControl
     public void Activate(AppConfig config, Cluster? selectedCluster)
     {
         _appConfig = config;
+        if (_activeSource == LogSource.LocalFolder)
+            return;
+
         _selectedCluster = selectedCluster ?? _appConfig.Clusters.FirstOrDefault();
         UpgradeClusterSelector.ItemsSource = _appConfig.Clusters;
         UpgradeClusterSelector.SelectedItem = _selectedCluster;
@@ -98,6 +131,7 @@ public partial class UpgradeView : UserControl
             return;
         }
 
+        _activeSource = LogSource.Cluster;
         _selectedCluster = cluster;
         ClusterChanged?.Invoke(cluster);
         _selectedUpgrade = null;
@@ -140,13 +174,9 @@ public partial class UpgradeView : UserControl
         if (UpgradeSelector.SelectedItem is not UpgradeOption upgrade || _selectedCluster is null)
             return;
 
+        _activeSource = LogSource.Cluster;
         _selectedUpgrade = upgrade;
         await ReloadTimelinesAsync();
-    }
-
-    private async void RefreshUpgradeLogs_Click(object sender, RoutedEventArgs e)
-    {
-        await ReloadUpgradeOptionsAsync();
     }
 
     private async Task ReloadTimelinesAsync()
@@ -163,6 +193,73 @@ public partial class UpgradeView : UserControl
             return;
 
         RenderTimelines(timelines);
+    }
+
+    private async void BrowseLogFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Select the folder containing upgrade log files",
+            InitialDirectory = _selectedFolder,
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        _selectedFolder = dialog.FolderName;
+        _activeSource = LogSource.LocalFolder;
+        await LoadFolderLogsAsync();
+    }
+
+    private async Task LoadFolderLogsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedFolder))
+        {
+            ClearTimeline("Select a folder containing upgrade log files.");
+            return;
+        }
+
+        var folder = _selectedFolder;
+        ClearTimeline("Loading log files...");
+        var version = ++_loadVersion;
+        List<string> logPaths;
+        try
+        {
+            logPaths = Directory.EnumerateFiles(folder, "*.log", SearchOption.TopDirectoryOnly)
+                .OrderBy(IOPath.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (IOException ex)
+        {
+            ClearTimeline($"Could not read the selected folder: {ex.Message}");
+            return;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ClearTimeline($"Could not read the selected folder: {ex.Message}");
+            return;
+        }
+
+        if (logPaths.Count == 0)
+        {
+            ClearTimeline("No .log files were found in the selected folder.");
+            return;
+        }
+
+        var timelines = await Task.Run(() => logPaths.Select(LoadLocalTimeline).ToList());
+        if (version != _loadVersion)
+            return;
+
+        RenderTimelines(timelines);
+        if (timelines.Any(timeline => timeline.Phases.Count > 0))
+            UpgradeStatus.Text = $"Loaded {timelines.Count} log file{(timelines.Count == 1 ? "" : "s")}.";
+    }
+
+    private async void RefreshUpgradeLogs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeSource == LogSource.LocalFolder)
+            await LoadFolderLogsAsync();
+        else
+            await ReloadUpgradeOptionsAsync();
     }
 
     private static async Task<UpgradeDiscovery> FindUpgradesAsync(IEnumerable<Agent> agents)
@@ -297,7 +394,24 @@ public partial class UpgradeView : UserControl
         {
             return new NodeTimeline(agent.Hostname, null, []);
         }
+    }
 
+    private static NodeTimeline LoadLocalTimeline(string path)
+    {
+        try
+        {
+            return File.Exists(path)
+                ? new NodeTimeline(IOPath.GetFileName(path), path, ParseProgressLog(File.ReadLines(path)))
+                : new NodeTimeline(IOPath.GetFileName(path), null, []);
+        }
+        catch (IOException ex)
+        {
+            return new NodeTimeline(IOPath.GetFileName(path), null, [], ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return new NodeTimeline(IOPath.GetFileName(path), null, [], ex.Message);
+        }
     }
 
     private static List<Phase> ParseProgressLog(IEnumerable<string> lines)
@@ -305,20 +419,17 @@ public partial class UpgradeView : UserControl
         var phases = new List<Phase>();
         foreach (var line in lines)
         {
-            var fields = line.Split('|', 4);
-            if (fields.Length < 4 ||
-                !DateTime.TryParseExact(fields[1], "yyyy-MM-dd HH:mm:ss.fff",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var timestamp))
+            if (!TryParseLogTimestamp(line, out var timestamp))
                 continue;
 
-            var start = s_phaseStart.Match(fields[3]);
+            var start = s_phaseStart.Match(line);
             if (start.Success)
             {
                 phases.Add(new Phase(start.Groups[1].Value, timestamp, null, []));
                 continue;
             }
 
-            var stepStart = s_stepStart.Match(fields[3]);
+            var stepStart = s_stepStart.Match(line);
             if (stepStart.Success)
             {
                 var phase = phases.LastOrDefault(item => item.End is null);
@@ -326,7 +437,7 @@ public partial class UpgradeView : UserControl
                 continue;
             }
 
-            var actionStart = s_actionStart.Match(fields[3]);
+            var actionStart = s_actionStart.Match(line);
             if (actionStart.Success)
             {
                 var phase = phases.LastOrDefault(item => item.End is null);
@@ -342,7 +453,7 @@ public partial class UpgradeView : UserControl
                 continue;
             }
 
-            var serviceStart = s_serviceStart.Match(fields[3]);
+            var serviceStart = s_serviceStart.Match(line);
             if (serviceStart.Success)
             {
                 var step = phases.LastOrDefault(item => item.End is null)?.Steps.LastOrDefault(item => item.End is null);
@@ -357,7 +468,7 @@ public partial class UpgradeView : UserControl
                 continue;
             }
 
-            var serviceEnd = s_serviceEnd.Match(fields[3]);
+            var serviceEnd = s_serviceEnd.Match(line);
             if (serviceEnd.Success)
             {
                 var step = phases.LastOrDefault(item => item.End is null)?.Steps.LastOrDefault(item => item.End is null);
@@ -367,7 +478,7 @@ public partial class UpgradeView : UserControl
                 continue;
             }
 
-            var stepEnd = s_stepEnd.Match(fields[3]);
+            var stepEnd = s_stepEnd.Match(line);
             if (stepEnd.Success)
             {
                 var matched = false;
@@ -395,7 +506,7 @@ public partial class UpgradeView : UserControl
                 continue;
             }
 
-            var end = s_phaseEnd.Match(fields[3]);
+            var end = s_phaseEnd.Match(line);
             if (!end.Success)
                 continue;
 
@@ -412,6 +523,38 @@ public partial class UpgradeView : UserControl
 
         return phases;
     }
+
+    private static bool TryParseLogTimestamp(string line, out DateTime timestamp)
+    {
+        foreach (var field in line.Split('|'))
+        {
+            var value = field.Trim();
+            if (TryParseTimestamp(value, out timestamp))
+            {
+                return true;
+            }
+        }
+
+        var match = s_timestamp.Match(line);
+        if (match.Success && TryParseTimestamp(match.Groups[1].Value, out timestamp))
+            return true;
+
+        timestamp = default;
+        return false;
+    }
+
+    private static bool TryParseTimestamp(string value, out DateTime timestamp) =>
+        DateTime.TryParseExact(
+            value,
+            s_timestampFormats,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out timestamp)
+        || DateTime.TryParse(
+            value,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AllowWhiteSpaces,
+            out timestamp);
 
     private static void CloseOpenAction(Step step, DateTime end)
     {

@@ -64,20 +64,23 @@
             </Grid>
 
             <Grid Grid.Row="1" Margin="0,0,0,8">
-                <TextBlock x:Name="UpgradeStatus"
+                <TextBlock x:Name="UpgradeStatus" VerticalAlignment="Center"
                            Foreground="{DynamicResource SubtextBrush}" FontSize="11"/>
-                <StackPanel HorizontalAlignment="Right" Margin="0,0,180,0"
-                            Orientation="Horizontal">
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                     <CheckBox x:Name="ShowStepsCheckBox" Content="Show steps"
                               Margin="0,0,16,0"
                               Click="ShowStepsCheckBox_Click"/>
                     <CheckBox x:Name="ShowStartupCheckBox" Content="Show startup"
+                              Margin="0,0,16,0"
                               Click="ShowStartupCheckBox_Click"/>
+                    <Button Content="Custom..." Margin="0,0,8,0"
+                            Padding="8,3" FontSize="11" ToolTip="Load .log files from a local folder"
+                            Click="BrowseLogFolder_Click"/>
+                    <Button Content="Refresh" Margin="0,0,8,0"
+                            Padding="8,3" FontSize="11" Click="RefreshUpgradeLogs_Click"/>
+                    <Button Content="Reset zoom"
+                            Padding="8,3" FontSize="11" Click="ResetZoom_Click"/>
                 </StackPanel>
-                <Button Content="Refresh" HorizontalAlignment="Right" Margin="0,0,84,0"
-                        Padding="8,3" FontSize="11" Click="RefreshUpgradeLogs_Click"/>
-                <Button Content="Reset zoom" HorizontalAlignment="Right"
-                        Padding="8,3" FontSize="11" Click="ResetZoom_Click"/>
             </Grid>
 
             <Border Grid.Row="2" BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1">
