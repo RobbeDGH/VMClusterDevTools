@@ -22,6 +22,8 @@ public partial class ConfigView : UserControl
     private readonly DispatcherTimer _copyToastTimer;
     private static readonly (string Key, string Label, bool IsMultiValue, bool IsComparable)[] ConfigDefinitions =
     [
+        ("ServerVersion", "Server Version", false, true),
+        ("WebVersion", "Web Version", false, true),
         ("DataMinerId", "DataMiner ID", false, false),
         ("NodeId", "Node ID", false, false),
         ("IpAddresses", "IP", true, false),
@@ -202,6 +204,8 @@ public partial class ConfigView : UserControl
         AgentConfigInfo info,
         string status)
     {
+        rows["ServerVersion"].SetValue(agentName, info.ServerVersion ?? "Unavailable");
+        rows["WebVersion"].SetValue(agentName, info.WebVersion ?? "Unavailable");
         rows["DataMinerId"].SetValue(agentName, info.DataMinerId ?? "Unavailable");
         rows["NodeId"].SetValue(agentName, info.NodeId ?? "Unavailable");
         rows["IpAddresses"].SetValue(agentName, info.IpAddresses ?? "Unavailable");

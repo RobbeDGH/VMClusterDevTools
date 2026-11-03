@@ -7,6 +7,8 @@ namespace VMClusterDevTools.Services;
 
 public record AgentConfigInfo(
     string AgentName,
+    string? ServerVersion,
+    string? WebVersion,
     string? DataMinerId,
     string? NodeId,
     string? IpAddresses,
@@ -19,6 +21,8 @@ public record AgentConfigInfo(
 
 public sealed class ConfigService
 {
+    private const string BuildInfoPath = @"C:\Skyline DataMiner\Files\buildinfo.bin";
+    private const string VersionInfoWebPath = @"C:\Skyline DataMiner\Upgrades\VersionInfoWeb.json";
     private const string DataMinerConfigPath = @"C:\Skyline DataMiner\DataMiner.xml";
     private const string NodeIdPath = @"C:\ProgramData\Skyline Communications\DxMs Shared\Data\NodeId.txt";
     private const string SwarmingConfigPath = @"C:\Skyline DataMiner\Swarming.xml";
@@ -38,7 +42,7 @@ public sealed class ConfigService
         {
             var reachability = await AgentReachability.CheckAsync(hostname, ct);
             if (!reachability.IsReachable)
-                return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, null,
+                return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, null, null, null,
                     $"Agent is unreachable: {reachability.Detail}");
 
             var arguments = BuildPowerShellArguments();
@@ -56,6 +60,8 @@ public sealed class ConfigService
                 .Where(parts => parts.Length == 2)
                 .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.OrdinalIgnoreCase);
 
+            values.TryGetValue("ServerVersion", out var serverVersion);
+            values.TryGetValue("WebVersion", out var webVersion);
             values.TryGetValue("Dmaid", out var dataMinerId);
             values.TryGetValue("NodeId", out var nodeId);
             values.TryGetValue("IpAddresses", out var ipAddresses);
@@ -75,13 +81,15 @@ public sealed class ConfigService
                     swarmingEnabled = parsedSwarmingEnabled;
             }
 
-            if (dataMinerId is null && nodeId is null && ipAddresses is null && swarmingEnabled is null && databaseType is null &&
+            if (serverVersion is null && webVersion is null && dataMinerId is null && nodeId is null && ipAddresses is null && swarmingEnabled is null && databaseType is null &&
                 failover is null &&
                 softlaunch is null && dxMs is null && errors is null)
                 errors = "The remote command returned no configuration values.";
 
             return new AgentConfigInfo(
                 hostname,
+                string.IsNullOrWhiteSpace(serverVersion) ? null : serverVersion,
+                string.IsNullOrWhiteSpace(webVersion) ? null : webVersion,
                 dataMinerId,
                 nodeId,
                 string.IsNullOrWhiteSpace(ipAddresses) ? null : ipAddresses.Replace('|', '\n'),
@@ -94,7 +102,7 @@ public sealed class ConfigService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, null, ex.Message);
+            return new AgentConfigInfo(hostname, null, null, null, null, null, null, null, null, null, null, ex.Message);
         }
     }
 
@@ -103,6 +111,41 @@ public sealed class ConfigService
         const string script = $$"""
             $ErrorActionPreference = 'Stop'
             $errors = [System.Collections.Generic.List[string]]::new()
+            try {
+                if (Test-Path -LiteralPath '{{BuildInfoPath}}') {
+                    $stream = [System.IO.File]::Open(
+                        '{{BuildInfoPath}}',
+                        [System.IO.FileMode]::Open,
+                        [System.IO.FileAccess]::Read,
+                        [System.IO.FileShare]::ReadWrite)
+                    try {
+                        $reader = [System.IO.BinaryReader]::new($stream)
+                        try {
+                            $null = $reader.ReadInt32()
+                            $null = $reader.ReadInt32()
+                            Write-Output ("ServerVersion`t" + $reader.ReadString().Trim())
+                        } finally {
+                            $reader.Dispose()
+                        }
+                    } finally {
+                        $stream.Dispose()
+                    }
+                } else {
+                    Write-Output "ServerVersion`t"
+                }
+            } catch {
+                $errors.Add("Server version: " + $_.Exception.Message)
+            }
+            try {
+                if (Test-Path -LiteralPath '{{VersionInfoWebPath}}') {
+                    $webVersion = (Get-Content -Raw -LiteralPath '{{VersionInfoWebPath}}' | ConvertFrom-Json).packageVersion
+                    Write-Output ("WebVersion`t" + $webVersion)
+                } else {
+                    Write-Output "WebVersion`t"
+                }
+            } catch {
+                $errors.Add("Web version: " + $_.Exception.Message)
+            }
             try {
                 $xml = [xml](Get-Content -Raw -LiteralPath '{{DataMinerConfigPath}}')
                 Write-Output ("Dmaid`t" + $xml.SelectSingleNode("/*[local-name()='DataMiner']/@id").Value)
