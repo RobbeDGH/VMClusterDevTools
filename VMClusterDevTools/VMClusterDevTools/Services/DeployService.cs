@@ -218,7 +218,8 @@ public class DeployService
                 }
 
                 log("");
-                log($"✔ All actions completed for {agent.Hostname}. Took {actionTimer.ElapsedMilliseconds} ms.");
+                log($"✔ All actions completed for {agent.Hostname}.");
+                log($"Took {actionTimer.Elapsed.TotalSeconds:0.#} s.");
                 success = true;
             }
             catch (OperationCanceledException)

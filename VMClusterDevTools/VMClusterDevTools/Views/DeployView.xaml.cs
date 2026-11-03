@@ -211,6 +211,7 @@ public partial class DeployView : UserControl
                     context.Action.Header = $"[{timestamp}] Action: {message[9..]} ✔";
 
                 context.Step = null;
+                context.Action = null;
                 return;
             }
 
