@@ -14,8 +14,9 @@ public partial class DeployView : UserControl
     private CancellationTokenSource? _cts;
     private string _buildConfiguration = "Debug";
 
-    // Maps agent hostname → its tab TextBox
-    private readonly Dictionary<string, TextBox> _agentLogBoxes = new();
+    // Maps agent hostname → its tab log tree
+    private readonly Dictionary<string, TreeView> _agentLogTrees = new();
+    private readonly Dictionary<string, AgentLogContext> _agentLogContexts = new();
     // Maps agent hostname → its TabItem
     private readonly Dictionary<string, TabItem> _agentTabs = new();
 
@@ -26,6 +27,12 @@ public partial class DeployView : UserControl
 
     public event Action<Cluster?>? ClusterChanged;
     public event Action<DeployAction>? ConfigureActionRequested;
+
+    private sealed class AgentLogContext
+    {
+        public TreeViewItem? Action { get; set; }
+        public TreeViewItem? Step { get; set; }
+    }
 
     public DeployView()
     {
@@ -129,20 +136,16 @@ public partial class DeployView : UserControl
     private void PrepareAgentTabs(IEnumerable<Agent> agents)
     {
         AgentTabs.Items.Clear();
-        _agentLogBoxes.Clear();
+        _agentLogTrees.Clear();
+        _agentLogContexts.Clear();
         _agentTabs.Clear();
 
         foreach (var agent in agents)
         {
-            var textBox = new TextBox
+            var logTree = new TreeView
             {
-                IsReadOnly = true,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 FontFamily = new FontFamily("Cascadia Mono,Consolas"),
                 FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                AcceptsReturn = true,
                 Background = TryFindResource("LogBg") as Brush ?? Brushes.Black,
                 Foreground = TryFindResource("LogFg") as Brush ?? Brushes.White,
                 BorderThickness = new Thickness(0),
@@ -152,12 +155,13 @@ public partial class DeployView : UserControl
             var tab = new TabItem
             {
                 Header = agent.Hostname,
-                Content = textBox,
+                Content = logTree,
                 Style = TryFindResource("ChromeTabItemStyle") as Style,
             };
 
             AgentTabs.Items.Add(tab);
-            _agentLogBoxes[agent.Hostname] = textBox;
+            _agentLogTrees[agent.Hostname] = logTree;
+            _agentLogContexts[agent.Hostname] = new AgentLogContext();
             _agentTabs[agent.Hostname] = tab;
         }
 
@@ -175,11 +179,59 @@ public partial class DeployView : UserControl
                 return;
             }
 
-            if (!_agentLogBoxes.TryGetValue(agent.Hostname, out var box)) return;
-            box.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
-            box.ScrollToEnd();
+            if (!_agentLogTrees.TryGetValue(agent.Hostname, out var logTree) ||
+                !_agentLogContexts.TryGetValue(agent.Hostname, out var context)) return;
+
+            var timestamp = DateTimeOffset.Now.ToString("HH:mm:ss");
+            if (message.StartsWith("┌─ Action: ", StringComparison.Ordinal))
+            {
+                var action = CreateLogTreeItem($"[{timestamp}] {message[3..]}");
+                action.IsExpanded = true;
+                logTree.Items.Add(action);
+                context.Action = action;
+                context.Step = null;
+                return;
+            }
+
+            if (message.StartsWith("│  ├─ Step ", StringComparison.Ordinal))
+            {
+                var step = CreateLogTreeItem($"[{timestamp}] {message[6..]}");
+                if (context.Action is null)
+                    logTree.Items.Add(step);
+                else
+                    context.Action.Items.Add(step);
+
+                context.Step = step;
+                return;
+            }
+
+            if (message.StartsWith("└─ Done: ", StringComparison.Ordinal))
+            {
+                if (context.Action is not null)
+                    context.Action.Header = $"[{timestamp}] Action: {message[9..]} ✔";
+
+                context.Step = null;
+                return;
+            }
+
+            if (string.IsNullOrEmpty(message) || message == "│") return;
+
+            var entry = CreateLogTreeItem($"[{timestamp}] {message}");
+            if (context.Step is not null)
+                context.Step.Items.Add(entry);
+            else if (context.Action is not null)
+                context.Action.Items.Add(entry);
+            else
+                logTree.Items.Add(entry);
         };
     }
+
+    private TreeViewItem CreateLogTreeItem(string header) =>
+        new()
+        {
+            Header = header,
+            Foreground = TryFindResource("LogFg") as Brush ?? Brushes.White,
+        };
 
     private void UpdateAgentTabHeader(Agent agent, int stepsDone, int totalSteps)
     {
@@ -270,7 +322,8 @@ public partial class DeployView : UserControl
     private void BtnClearLog_Click(object sender, RoutedEventArgs e)
     {
         AgentTabs.Items.Clear();
-        _agentLogBoxes.Clear();
+        _agentLogTrees.Clear();
+        _agentLogContexts.Clear();
         _agentTabs.Clear();
         DeployProgressBar.Value = 0;
     }
