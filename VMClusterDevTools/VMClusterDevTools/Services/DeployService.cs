@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using VMClusterDevTools.Models;
@@ -175,6 +176,8 @@ public class DeployService
                 if (enabledActions.Count > 0 && !await CheckAgentReachabilityAsync(agent.Hostname, log, ct))
                     return;
 
+                var actionTimer = Stopwatch.StartNew();
+
                 for (int acti = 0; acti < totalActions; acti++)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -215,7 +218,7 @@ public class DeployService
                 }
 
                 log("");
-                log($"✔ All actions completed for {agent.Hostname}.");
+                log($"✔ All actions completed for {agent.Hostname}. Took {actionTimer.ElapsedMilliseconds} ms.");
                 success = true;
             }
             catch (OperationCanceledException)
