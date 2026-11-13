@@ -208,6 +208,10 @@ public partial class UpgradeView : UserControl
 
         _selectedFolder = dialog.FolderName;
         _activeSource = LogSource.LocalFolder;
+        _selectedCluster = null;
+        _selectedUpgrade = null;
+        UpgradeClusterSelector.SelectedItem = null;
+        UpgradeSelector.ItemsSource = null;
         await LoadFolderLogsAsync();
     }
 
