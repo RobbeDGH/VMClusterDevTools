@@ -797,7 +797,18 @@ public partial class UpgradeView : UserControl
             rowTop += GetTimelineRowHeight(timeline);
         }
 
-        UpgradeStatus.Text = $"{visibleTimelines.Count} node(s), {allPhases.Count} phase(s).{GetUnreachableStatus(timelines)}";
+        var totalAgentTime = GetTimelineDuration(timelines
+            .SelectMany(timeline => timeline.Phases)
+            .ToList());
+        var totalDowntime = timelines
+            .SelectMany(timeline => timeline.Phases)
+            .Where(IsDowntimePhase)
+            .Aggregate(
+                TimeSpan.Zero,
+                (total, phase) => total + GetPhaseDuration(phase));
+        UpgradeStatus.Text = $"{visibleTimelines.Count} node(s), {allPhases.Count} phase(s). " +
+            $"Total agent time: {FormatAggregateDuration(totalAgentTime)}. " +
+            $"Total downtime: {FormatAggregateDuration(totalDowntime)}.{GetUnreachableStatus(timelines)}";
     }
 
     private static string GetUnreachableStatus(IEnumerable<NodeTimeline> timelines)
@@ -819,6 +830,11 @@ public partial class UpgradeView : UserControl
 
     private static bool IsStartupPhase(Phase phase) =>
         phase.Name.Contains("Start DataMiner", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsDowntimePhase(Phase phase) =>
+        IsStartupPhase(phase) ||
+        phase.Name.Contains("offline", StringComparison.OrdinalIgnoreCase) &&
+        phase.Name.Contains("upgrade", StringComparison.OrdinalIgnoreCase);
 
     private double GetTimelineRowHeight(NodeTimeline timeline)
     {
@@ -1010,12 +1026,27 @@ public partial class UpgradeView : UserControl
 
     private static string FormatNodeDuration(List<Phase> phases)
     {
+        var duration = GetTimelineDuration(phases);
+        return duration == TimeSpan.Zero ? "" : $"Total: {FormatDuration(duration)}";
+    }
+
+    private static TimeSpan GetTimelineDuration(List<Phase> phases)
+    {
         if (phases.Count == 0)
-            return "";
+            return TimeSpan.Zero;
 
         var start = phases.Min(phase => phase.Start);
         var end = phases.Max(phase => phase.End ?? phase.Start);
-        return $"Total: {FormatDuration(end - start)}";
+        return end - start;
+    }
+
+    private static TimeSpan GetPhaseDuration(Phase phase) =>
+        phase.End is { } end ? end - phase.Start : TimeSpan.Zero;
+
+    private static string FormatAggregateDuration(TimeSpan duration)
+    {
+        var totalSeconds = Math.Max(0, (long)Math.Round(duration.TotalSeconds));
+        return $"{totalSeconds / 60} min {totalSeconds % 60:00} sec";
     }
 
     private static string FormatDuration(TimeSpan duration)
