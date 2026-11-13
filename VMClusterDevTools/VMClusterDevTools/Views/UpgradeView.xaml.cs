@@ -47,6 +47,9 @@ public partial class UpgradeView : UserControl
     private static readonly Regex s_timestamp = new(
         @"(?<!\d)(\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}[:.]\d{2}[:.]\d{2}(?:[.,]\d{1,7})?)(?!\d)",
         RegexOptions.Compiled);
+    private static readonly Regex s_legacyStartup = new(
+        @"^Starting up \(\d+%\)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly string[] s_timestampFormats =
     [
         "yyyy-MM-dd HH:mm:ss.fffffff",
@@ -440,6 +443,9 @@ public partial class UpgradeView : UserControl
             if (!TryParseLogTimestamp(line, out var timestamp))
                 continue;
 
+            if (TryParseLegacyPhase(line, timestamp, phases))
+                continue;
+
             var start = s_phaseStart.Match(line);
             if (start.Success)
             {
@@ -540,6 +546,81 @@ public partial class UpgradeView : UserControl
         }
 
         return phases;
+    }
+
+    private static bool TryParseLegacyPhase(string line, DateTime timestamp, List<Phase> phases)
+    {
+        var fields = line.Split('|', 4);
+        if (fields.Length != 4)
+            return false;
+
+        var type = fields[2].Trim();
+        var message = fields[3].Trim();
+        if (type.Equals("information", StringComparison.OrdinalIgnoreCase) &&
+            message.Equals("Checking prerequisites", StringComparison.OrdinalIgnoreCase))
+        {
+            phases.Add(new Phase("Prerequisites", timestamp, null, []));
+            return true;
+        }
+
+        if (type.Equals("upload_complete", StringComparison.OrdinalIgnoreCase) &&
+            message.Equals("Upload received completely", StringComparison.OrdinalIgnoreCase))
+        {
+            CloseLegacyPhase(phases, "Prerequisites", timestamp);
+            return true;
+        }
+
+        if (type.Equals("information", StringComparison.OrdinalIgnoreCase) &&
+            message.Equals("Launching local upgrade", StringComparison.OrdinalIgnoreCase))
+        {
+            phases.Add(new Phase("Offline upgrade", timestamp, null, []));
+            return true;
+        }
+
+        if (type.Equals("information", StringComparison.OrdinalIgnoreCase) &&
+            message.Equals("Completed.", StringComparison.OrdinalIgnoreCase))
+        {
+            if (CloseLegacyPhase(phases, "Offline upgrade", timestamp))
+                phases.Add(new Phase("Start DataMiner", timestamp, null, []));
+
+            return true;
+        }
+
+        if (!s_legacyStartup.IsMatch(message))
+            return false;
+
+        if (type.Equals("progress", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!phases.Any(phase => phase.End is null &&
+                phase.Name.Equals("Start DataMiner", StringComparison.OrdinalIgnoreCase)))
+            {
+                phases.Add(new Phase("Start DataMiner", timestamp, null, []));
+            }
+
+            return true;
+        }
+
+        if (type.Equals("local_complete", StringComparison.OrdinalIgnoreCase))
+        {
+            CloseLegacyPhase(phases, "Start DataMiner", timestamp);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool CloseLegacyPhase(List<Phase> phases, string name, DateTime timestamp)
+    {
+        for (var i = phases.Count - 1; i >= 0; i--)
+        {
+            if (phases[i].End is null && phases[i].Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                phases[i] = phases[i] with { End = timestamp };
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryParseLogTimestamp(string line, out DateTime timestamp)

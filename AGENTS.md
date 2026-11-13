@@ -238,6 +238,14 @@ record SLLogEntry(string Level, string[] Fields, string[] ContinuationLines)
 
 ---
 
+## UpgradeView details
+
+- Displays upgrade timelines from cluster progress logs or a custom local folder
+- Supports orchestrator progress logs and legacy pipe-delimited upgrade logs
+- Legacy timelines include prerequisites, offline upgrade, and startup; startup begins at offline completion when available and is controlled by **Show startup**
+
+---
+
 ## SettingsView details
 
 - Created fresh on each navigation: `new SettingsView(_appConfig, ConfigPath, ApplyThemeFromSettings, _isDarkTheme)`
