@@ -81,6 +81,7 @@ public partial class UpgradeView : UserControl
     private sealed record ServiceOperation(string Name, DateTime Start, DateTime? End);
     private sealed record Phase(string Name, DateTime Start, DateTime? End, List<Step> Steps);
     private sealed record NodeTimeline(string NodeName, string? ProgressLogPath, List<Phase> Phases, string? UnreachableDetail = null);
+    private sealed record LocalLogFile(string Path, string NodeName);
 
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
@@ -221,11 +222,22 @@ public partial class UpgradeView : UserControl
         var folder = _selectedFolder;
         ClearTimeline("Loading log files...");
         var version = ++_loadVersion;
-        List<string> logPaths;
+        List<LocalLogFile> logFiles;
         try
         {
-            logPaths = Directory.EnumerateFiles(folder, "*.log", SearchOption.TopDirectoryOnly)
-                .OrderBy(IOPath.GetFileName, StringComparer.OrdinalIgnoreCase)
+            var topLevelLogs = Directory.EnumerateFiles(folder, "*.log", SearchOption.TopDirectoryOnly)
+                .Select(path => new LocalLogFile(path, IOPath.GetFileName(path)));
+            var nodeUpgradeLogs = Directory.EnumerateFiles(folder, "progress.log", SearchOption.AllDirectories)
+                .Select(path => (Path: path, RelativePath: IOPath.GetRelativePath(folder, path)))
+                .Select(log => (log.Path, Parts: log.RelativePath.Split(
+                    [IOPath.DirectorySeparatorChar, IOPath.AltDirectorySeparatorChar],
+                    StringSplitOptions.RemoveEmptyEntries)))
+                .Where(log => log.Parts.Length == 3)
+                .Select(log => new LocalLogFile(log.Path, log.Parts[0]));
+            logFiles = topLevelLogs
+                .Concat(nodeUpgradeLogs)
+                .OrderBy(log => log.NodeName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(log => log.Path, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
         catch (IOException ex)
@@ -239,13 +251,15 @@ public partial class UpgradeView : UserControl
             return;
         }
 
-        if (logPaths.Count == 0)
+        if (logFiles.Count == 0)
         {
-            ClearTimeline("No .log files were found in the selected folder.");
+            ClearTimeline("No .log files or node upgrade progress logs were found in the selected folder.");
             return;
         }
 
-        var timelines = await Task.Run(() => logPaths.Select(LoadLocalTimeline).ToList());
+        var timelines = await Task.Run(() => logFiles
+            .Select(log => LoadLocalTimeline(log.Path, log.NodeName))
+            .ToList());
         if (version != _loadVersion)
             return;
 
@@ -396,21 +410,21 @@ public partial class UpgradeView : UserControl
         }
     }
 
-    private static NodeTimeline LoadLocalTimeline(string path)
+    private static NodeTimeline LoadLocalTimeline(string path, string nodeName)
     {
         try
         {
             return File.Exists(path)
-                ? new NodeTimeline(IOPath.GetFileName(path), path, ParseProgressLog(File.ReadLines(path)))
-                : new NodeTimeline(IOPath.GetFileName(path), null, []);
+                ? new NodeTimeline(nodeName, path, ParseProgressLog(File.ReadLines(path)))
+                : new NodeTimeline(nodeName, null, []);
         }
         catch (IOException ex)
         {
-            return new NodeTimeline(IOPath.GetFileName(path), null, [], ex.Message);
+            return new NodeTimeline(nodeName, null, [], ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            return new NodeTimeline(IOPath.GetFileName(path), null, [], ex.Message);
+            return new NodeTimeline(nodeName, null, [], ex.Message);
         }
     }
 
