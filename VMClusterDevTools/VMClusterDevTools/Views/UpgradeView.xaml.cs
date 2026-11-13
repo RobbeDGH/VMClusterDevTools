@@ -19,7 +19,7 @@ public partial class UpgradeView : UserControl
 {
     private const string UpgradeRootTemplate = @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\Upgrades";
     private const double LabelWidth = 150;
-    private const double RowHeight = 86;
+    private const double RowHeight = 42;
     private const double TimelineTop = 42;
     private const double TimelineRightPadding = 40;
 
@@ -663,18 +663,21 @@ public partial class UpgradeView : UserControl
         {
             var timeline = visibleTimelines[i];
             var y = rowTop;
-            AddNodeLabel(timeline, y + 25);
+            var compact = !_showSteps;
+            var phaseTop = y + (compact ? 10 : 31);
+            var phaseHeight = compact ? 20 : 24;
+            AddNodeLabel(timeline, y + (compact ? 5 : 25), compact);
             if (timeline.ProgressLogPath is not null)
-                AddProgressLogButton(timeline.ProgressLogPath, y + 58);
+                AddProgressLogButton(timeline.ProgressLogPath, y + (compact ? 18 : 58), compact);
 
             AddLabelText(
                 timeline.UnreachableDetail is null ? FormatNodeDuration(timeline.Phases) : "Unreachable",
                 12,
-                y + 44,
-                10,
+                y + (compact ? 20 : 44),
+                compact ? 9 : 10,
                 timeline.UnreachableDetail is null ? FontWeights.Normal : FontWeights.SemiBold,
                 timeline.UnreachableDetail is null ? "SubtextBrush" : "RedBrush");
-            AddLine(0, y + 43, timelineWidth, y + 43, "Surface3Brush", 1);
+            AddLine(0, y + (compact ? 38 : 43), timelineWidth, y + (compact ? 38 : 43), "Surface3Brush", 1);
 
             foreach (var phase in timeline.Phases.Select((value, index) => (value, index)))
             {
@@ -687,20 +690,20 @@ public partial class UpgradeView : UserControl
                 var bar = new Rectangle
                 {
                     Width = width,
-                    Height = 24,
+                    Height = phaseHeight,
                     RadiusX = 4,
                     RadiusY = 4,
                     Fill = GetPhaseBrush(phase.value.Name, phase.index),
                     ToolTip = $"{phase.value.Name}\nDuration: {phaseDurationText}\n{phase.value.Start:yyyy-MM-dd HH:mm:ss.fff} - {(phase.value.End?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "running")}",
                 };
                 Canvas.SetLeft(bar, x);
-                Canvas.SetTop(bar, y + 31);
+                Canvas.SetTop(bar, phaseTop);
                 TimelineCanvas.Children.Add(bar);
                 var renderedWidth = width * _zoom;
                 if (renderedWidth >= 14)
                 {
-                    AddPhaseText($"{phase.value.Name} ({phaseDurationText})", x * _zoom, y + 31,
-                        renderedWidth, GetPhaseBrush(phase.value.Name, phase.index));
+                    AddPhaseText($"{phase.value.Name} ({phaseDurationText})", x * _zoom, phaseTop,
+                        renderedWidth, GetPhaseBrush(phase.value.Name, phase.index), compact);
                 }
 
                 if (_showSteps)
@@ -907,20 +910,20 @@ public partial class UpgradeView : UserControl
         TimelineTextCanvas.Children.Add(block);
     }
 
-    private void AddPhaseText(string text, double left, double top, double width, Brush background)
+    private void AddPhaseText(string text, double left, double top, double width, Brush background, bool compact)
     {
         var container = new Border
         {
             Width = width,
-            Height = 24,
-            Padding = new Thickness(6, 0, 6, 0),
+            Height = compact ? 20 : 24,
+            Padding = compact ? new Thickness(5, 0, 5, 0) : new Thickness(6, 0, 6, 0),
             Background = background,
             ClipToBounds = true,
         };
         var block = new TextBlock
         {
             Text = text,
-            FontSize = 10,
+            FontSize = compact ? 9 : 10,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("AccentFgBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1079,13 +1082,13 @@ public partial class UpgradeView : UserControl
         TimelineLabelsCanvas.Children.Add(block);
     }
 
-    private void AddNodeLabel(NodeTimeline timeline, double top)
+    private void AddNodeLabel(NodeTimeline timeline, double top, bool compact)
     {
         var block = new TextBlock
         {
             Text = timeline.NodeName,
             Width = 92,
-            FontSize = 13,
+            FontSize = compact ? 11 : 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource(timeline.UnreachableDetail is null ? "TextBrush" : "RedBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1098,20 +1101,20 @@ public partial class UpgradeView : UserControl
         TimelineLabelsCanvas.Children.Add(block);
     }
 
-    private void AddProgressLogButton(string path, double top)
+    private void AddProgressLogButton(string path, double top, bool compact)
     {
         var button = new Button
         {
             Content = "Open",
-            Width = 38,
-            Height = 18,
+            Width = compact ? 34 : 38,
+            Height = compact ? 16 : 18,
             Padding = new Thickness(2, 0, 2, 0),
-            FontSize = 9,
+            FontSize = compact ? 8 : 9,
             Tag = path,
             ToolTip = $"Open {path}",
         };
         button.Click += ProgressLogButton_Click;
-        Canvas.SetLeft(button, 12);
+        Canvas.SetLeft(button, compact ? 105 : 12);
         Canvas.SetTop(button, top);
         TimelineLabelsCanvas.Children.Add(button);
     }
