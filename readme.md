@@ -12,7 +12,9 @@ Cluster DevKit shortens that cycle: build locally, copy the changed components d
 
 Instead of repeating the same file copies, remote commands, and folder navigation on every machine, define your cluster once and reuse it across the app.
 
-![Cluster DevKit overview showing the Deploy view and application navigation](screenshots/overview.png)
+<p align="center">
+  <img src="screenshots/overview.png" alt="Cluster DevKit overview showing the Deploy view and application navigation" width="800">
+</p>
 
 ## What can I do?
 
@@ -52,7 +54,9 @@ Open **Settings > Clusters**:
 
 If you use PsExec, set its executable path in **Settings > General**. See [Requirements and remote access](#requirements-and-remote-access) for the network and permission requirements.
 
-![Cluster setup and per-agent validation results](screenshots/cluster-setup.png)
+<p align="center">
+  <img src="screenshots/cluster-setup.png" alt="Cluster setup and per-agent validation results" width="800">
+</p>
 
 ### 3. Make the deploy actions yours
 
@@ -88,7 +92,9 @@ Copy steps support retry settings and **Skip existing files**. Leave that option
 
 Use **Cancel** to request cancellation of the current deployment. Inspect the output afterward to see which steps completed. Always review command exit codes and file-copy messages: a completed action is not a substitute for checking that the component started correctly.
 
-![Editing a reusable deploy action and its copy-step paths](screenshots/deploy-action.png)
+<p align="center">
+  <img src="screenshots/deploy-action.png" alt="Editing a reusable deploy action and its copy-step paths" width="800">
+</p>
 
 ### Find the useful part of a log
 
@@ -101,7 +107,9 @@ In **Logs**, select a cluster and agent, then choose a log file. Common native D
 
 The preview shows the latest **10,000 lines**. Searching the preview searches those loaded lines, not the entire file. Open the full file when investigating older events.
 
-![Searching and filtering a DataMiner log](screenshots/logs.png)
+<p align="center">
+  <img src="screenshots/logs.png" alt="Searching and filtering a DataMiner log" width="800">
+</p>
 
 ### Check a cluster before or after a test
 
@@ -113,7 +121,9 @@ Open **Health** and select a cluster to get a per-agent overview:
 
 Use **Refresh** to check again after a deploy or restart. Treat this as a quick diagnostic overview, not a complete application-level health guarantee; a blocked check can also indicate a network or permission problem.
 
-![Cluster health overview for multiple agents](screenshots/health.png)
+<p align="center">
+  <img src="screenshots/health.png" alt="Cluster health overview for multiple agents" width="800">
+</p>
 
 ### See where an upgrade spent its time
 
@@ -125,7 +135,9 @@ Use **Custom...** to load logs from a local folder when investigating a captured
 
 This view **reads upgrade logs**; it does not launch an upgrade.
 
-![Upgrade timeline comparison across agents](screenshots/upgrades.png)
+<p align="center">
+  <img src="screenshots/upgrades.png" alt="Upgrade timeline comparison across agents" width="800">
+</p>
 
 ### Debug processes on one or more VMs
 
@@ -139,7 +151,9 @@ If Visual Studio is busy and a refresh fails, the last successful list stays vis
 
 See [Remote debugging](#remote-debugging) for the debugger connection requirements.
 
-![Attaching Visual Studio to processes on multiple VMs](screenshots/attach.png)
+<p align="center">
+  <img src="screenshots/attach.png" alt="Attaching Visual Studio to processes on multiple VMs" width="800">
+</p>
 
 ### Compare what is actually running
 
@@ -149,7 +163,9 @@ Differences across the cluster are highlighted to help explain why two apparentl
 
 **Config is a read-only inspection view.** Use **Settings** to configure this tool, not to change the remote DataMiner configuration.
 
-![Comparing DataMiner configuration across agents](screenshots/config.png)
+<p align="center">
+  <img src="screenshots/config.png" alt="Comparing DataMiner configuration across agents" width="800">
+</p>
 
 ## Requirements and remote access
 
