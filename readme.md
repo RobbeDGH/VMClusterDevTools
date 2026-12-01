@@ -4,6 +4,12 @@
 
 Cluster DevKit (`VMClusterDevTools`) is a Windows desktop app for working with DataMiner development and test clusters. Deploy your local builds, investigate logs, check node health, compare configuration, inspect upgrade timelines, and attach Visual Studio to remote processes from one place.
 
+### Why it exists
+
+**A full upgrade is too slow when you just want to test a small code change.** Creating a new upgrade package and installing it on your test cluster adds too much waiting to every edit, build, and test cycle.
+
+Cluster DevKit shortens that cycle: build locally, copy the changed components directly to your test VMs, restart what needs restarting, and test or debug immediately. This is a shortcut for development iteration, not a replacement for validating a complete upgrade package.
+
 Instead of repeating the same file copies, remote commands, and folder navigation on every machine, define your cluster once and reuse it across the app.
 
 > **Screenshot placeholder: Overview**
@@ -18,7 +24,7 @@ Instead of repeating the same file copies, remote commands, and folder navigatio
 | Find out why a node is misbehaving | **Logs** | Open common DataMiner and DxM logs, filter noise, and highlight the text that matters. |
 | Check whether a cluster is ready for testing | **Health** | See process, service, connectivity, web endpoint, and recent crash information together. |
 | Understand why an upgrade took so long | **Upgrades** | Compare phases and steps across nodes on a timeline. |
-| Debug a remote DataMiner process | **Attach** | Connect an already-running Visual Studio instance without repeatedly navigating its attach dialog. |
+| Debug DataMiner processes on multiple VMs | **Attach** | Reuse saved agent details and keep multiple debugging sessions active without repeatedly opening Visual Studio's attach dialog. |
 | Spot differences between nodes | **Config** | Compare versions and configuration side by side, with differences highlighted. |
 | Adapt the tool to my environment | **Settings** | Manage clusters, deploy actions, source paths, filename mappings, and appearance without editing code. |
 
@@ -36,6 +42,8 @@ You need a runnable Windows build. If you are starting from this repository, fol
 Keep the complete build folder together, including `appsettings.json`, and launch `VMClusterDevTools.exe`. Windows will request administrator permission.
 
 ### 2. Add your cluster
+
+**DataMiner as a Service (DaaS) agents are not supported.** These Azure-hosted agents are reached via public IP addresses and do not provide the remote file-copy or remote command execution access that Cluster DevKit requires.
 
 Open **Settings > Clusters**:
 
@@ -131,18 +139,18 @@ This view **reads upgrade logs**; it does not launch an upgrade.
 > Put a screenshot of an upgrade timeline here with at least two nodes and Show steps enabled. Choose an example where phase durations differ visibly.
 > Suggested file: `upgrades.png` in the `screenshots` folder.
 
-### Attach Visual Studio to a remote process
+### Debug processes on one or more VMs
 
 Open the relevant solution in Visual Studio and make sure the remote debugger is running on the agent. In **Attach**, choose a cluster and agent, then click a supported process such as SLNet, SLDataMiner, or Orchestrator.
 
-The app uses Visual Studio automation to select a running IDE instance and the appropriate native or managed debug engine. For predictable selection, keep one instance of the relevant solution open.
+Cluster DevKit uses the saved agent hostname, so you don't have to re-enter the remote hostname, port, or connection details each time. It uses Visual Studio's own COM automation API (EnvDTE) to tell a running Visual Studio instance to attach with the appropriate native or managed debug engine. Visual Studio handles the debugging itself. For predictable selection, keep one instance of the relevant solution open.
 
-The **Current attachments** list lets you see existing attachments, **Refresh** them, or **Detach** an individual process.
+To debug multiple VMs at the same time, attach to the first agent, then select another agent and click its process. Existing attachments stay active as you switch agents. The **Current attachments** list shows what's attached and lets you **Refresh** the list or **Detach** an individual process.
 
 See [Remote debugging](#remote-debugging) for the debugger connection requirements.
 
 > **Screenshot placeholder: Remote debugging**
-> Put a screenshot of Attach here with the process buttons and a populated Current attachments list. Show the selected agent and the solution/process relationship.
+> Put a screenshot of Attach here with the process buttons and the Current attachments list showing active attachments on two VMs.
 > Suggested file: `attach.png` in the `screenshots` folder.
 
 ### Compare what is actually running
@@ -185,7 +193,7 @@ flowchart LR
     App -->|"SMB: TCP 445"| Files
     App -->|"Preferred: WinRM, TCP 5985"| Commands
     App -->|"Fallback: PsExec over SMB/RPC"| Commands
-    App -->|"Attach automation"| VS
+    App -->|"COM automation (EnvDTE)"| VS
     VS -->|"Remote debugging: TCP 4026"| Debugger
 ```
 
