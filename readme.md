@@ -135,6 +135,8 @@ Cluster DevKit uses the saved agent hostname, so you don't have to re-enter the 
 
 To debug multiple VMs at the same time, attach to the first agent, then select another agent and click its process. Existing attachments stay active as you switch agents. The **Current attachments** list shows what's attached and lets you **Refresh** the list or **Detach** an individual process.
 
+If Visual Studio is busy and a refresh fails, the last successful list stays visible and a warning appears in **Output**. Click **Refresh** to retry; the displayed attachments may be outdated until a refresh succeeds.
+
 See [Remote debugging](#remote-debugging) for the debugger connection requirements.
 
 ![Attaching Visual Studio to processes on multiple VMs](screenshots/attach.png)

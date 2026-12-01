@@ -434,7 +434,13 @@ public partial class AttachView : UserControl
         {
             if (version == _attachmentRefreshVersion)
             {
-                AttachedProcessesGrid.ItemsSource = null;
+                LogAttach($"Could not refresh current attachments: {ex.Message}");
+                if (AttachedProcessesGrid.ItemsSource is not null)
+                {
+                    LogAttach("Showing the last successful attachment list. Refresh to retry.");
+                    return;
+                }
+
                 AttachedProcessesGrid.Visibility = Visibility.Collapsed;
                 AttachmentStatusText.Text = $"Could not read current attachments: {ex.Message}";
                 AttachmentStatusText.SetResourceReference(TextBlock.ForegroundProperty, "RedBrush");

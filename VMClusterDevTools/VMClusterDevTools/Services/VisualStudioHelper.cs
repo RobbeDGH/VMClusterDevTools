@@ -4,6 +4,7 @@ using System.Runtime.InteropServices.ComTypes;
 using EnvDTE;
 using EnvDTE80;
 using VMClusterDevTools.Models;
+using Thread = System.Threading.Thread;
 
 namespace VMClusterDevTools.Services;
 
@@ -179,7 +180,7 @@ public static class VisualStudioHelper
             if (comObject is not DTE2 dte)
                 continue;
 
-            instances.Add((dte, ParsePid(displayName), SafeGetSolution(dte)));
+            instances.Add((dte, ParsePid(displayName), GetSolution(dte)));
         }
 
         return instances;
@@ -254,10 +255,26 @@ public static class VisualStudioHelper
             : transportQualifier;
     }
 
-    private static string SafeGetSolution(DTE2 dte)
+    private static string GetSolution(DTE2 dte)
     {
-        try { return dte.Solution?.FullName ?? string.Empty; }
-        catch { return string.Empty; }
+        const int maxRetries = 3;
+        const int callRejected = unchecked((int)0x80010001);
+        const int retryLater = unchecked((int)0x8001010A);
+
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return dte.Solution?.FullName ?? string.Empty;
+            }
+            catch (COMException ex) when (attempt < maxRetries &&
+                                         (ex.HResult == callRejected || ex.HResult == retryLater))
+            {
+
+                // Visual Studio can reject automation calls while processing debugger operations
+                Thread.Sleep(100);
+            }
+        }
     }
 
     [DllImport("ole32.dll")]
