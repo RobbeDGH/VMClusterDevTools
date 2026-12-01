@@ -12,9 +12,7 @@ Cluster DevKit shortens that cycle: build locally, copy the changed components d
 
 Instead of repeating the same file copies, remote commands, and folder navigation on every machine, define your cluster once and reuse it across the app.
 
-> **Screenshot placeholder: Overview**
-> Put a full-window screenshot here showing the Deploy view with a small example cluster, a few selected actions, and readable per-agent output. Keep the sidebar visible to introduce the app.
-> Suggested file: `overview.png` in the `screenshots` folder.
+![Cluster DevKit overview showing the Deploy view and application navigation](screenshots/overview.png)
 
 ## What can I do?
 
@@ -54,9 +52,7 @@ Open **Settings > Clusters**:
 
 If you use PsExec, set its executable path in **Settings > General**. See [Requirements and remote access](#requirements-and-remote-access) for the network and permission requirements.
 
-> **Screenshot placeholder: First-time setup**
-> Put a screenshot of Settings > Clusters here with an example cluster selected and the validation results visible. Include the C$, Remote command, Transport, and Details columns.
-> Suggested file: `cluster-setup.png` in the `screenshots` folder.
+![Cluster setup and per-agent validation results](screenshots/cluster-setup.png)
 
 ### 3. Make the deploy actions yours
 
@@ -92,9 +88,7 @@ Copy steps support retry settings and **Skip existing files**. Leave that option
 
 Use **Cancel** to request cancellation of the current deployment. Inspect the output afterward to see which steps completed. Always review command exit codes and file-copy messages: a completed action is not a substitute for checking that the component started correctly.
 
-> **Screenshot placeholder: A reusable deploy action**
-> Put a screenshot of Settings > Actions here showing a stop/copy/start action and the selected copy step's editable source and destination. Use fictional paths and hostnames.
-> Suggested file: `deploy-action.png` in the `screenshots` folder.
+![Editing a reusable deploy action and its copy-step paths](screenshots/deploy-action.png)
 
 ### Find the useful part of a log
 
@@ -107,9 +101,7 @@ In **Logs**, select a cluster and agent, then choose a log file. Common native D
 
 The preview shows the latest **10,000 lines**. Searching the preview searches those loaded lines, not the entire file. Open the full file when investigating older events.
 
-> **Screenshot placeholder: Investigating logs**
-> Put a screenshot of a native log preview here with the filter bar expanded, a search or highlight term entered, and a few readable entries. Remove sensitive log content.
-> Suggested file: `logs.png` in the `screenshots` folder.
+![Searching and filtering a DataMiner log](screenshots/logs.png)
 
 ### Check a cluster before or after a test
 
@@ -121,9 +113,7 @@ Open **Health** and select a cluster to get a per-agent overview:
 
 Use **Refresh** to check again after a deploy or restart. Treat this as a quick diagnostic overview, not a complete application-level health guarantee; a blocked check can also indicate a network or permission problem.
 
-> **Screenshot placeholder: Cluster health**
-> Put a screenshot of several health cards here. Ideally show one healthy node and one node with a useful warning so readers can see what needs attention.
-> Suggested file: `health.png` in the `screenshots` folder.
+![Cluster health overview for multiple agents](screenshots/health.png)
 
 ### See where an upgrade spent its time
 
@@ -135,9 +125,7 @@ Use **Custom...** to load logs from a local folder when investigating a captured
 
 This view **reads upgrade logs**; it does not launch an upgrade.
 
-> **Screenshot placeholder: Upgrade comparison**
-> Put a screenshot of an upgrade timeline here with at least two nodes and Show steps enabled. Choose an example where phase durations differ visibly.
-> Suggested file: `upgrades.png` in the `screenshots` folder.
+![Upgrade timeline comparison across agents](screenshots/upgrades.png)
 
 ### Debug processes on one or more VMs
 
@@ -149,9 +137,7 @@ To debug multiple VMs at the same time, attach to the first agent, then select a
 
 See [Remote debugging](#remote-debugging) for the debugger connection requirements.
 
-> **Screenshot placeholder: Remote debugging**
-> Put a screenshot of Attach here with the process buttons and the Current attachments list showing active attachments on two VMs.
-> Suggested file: `attach.png` in the `screenshots` folder.
+![Attaching Visual Studio to processes on multiple VMs](screenshots/attach.png)
 
 ### Compare what is actually running
 
@@ -161,9 +147,7 @@ Differences across the cluster are highlighted to help explain why two apparentl
 
 **Config is a read-only inspection view.** Use **Settings** to configure this tool, not to change the remote DataMiner configuration.
 
-> **Screenshot placeholder: Configuration differences**
-> Put a screenshot of Config here with multiple node columns and a highlighted version or feature difference. Redact real node IDs, IP addresses, and internal names.
-> Suggested file: `config.png` in the `screenshots` folder.
+![Comparing DataMiner configuration across agents](screenshots/config.png)
 
 ## Requirements and remote access
 
