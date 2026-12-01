@@ -249,7 +249,7 @@ Use placeholders rather than creating a separate action for every agent or build
 | Placeholder | Example | Meaning |
 |---|---|---|
 | `{agent}` | `\\{agent}\c$\Skyline DataMiner\Files` | The hostname of the agent currently being processed. |
-| `{configuration}` | `C:\src\MyComponent\bin\{configuration}` | The Debug or Release selection in Deploy. |
+| `{configuration}` | `C:\src\MyComponent\bin\{configuration}` | The Debug or Release selection in Deploy or from the CLI. |
 
 For **File List Copy**, relative file entries are resolved against **Base path**. In **Settings > Release filenames**, map Debug filenames to Release equivalents when the filename itself differs, not just its containing directory. For example, `libcurl-d.dll` can map to `libcurl.dll`.
 
@@ -279,7 +279,7 @@ For repeatable scripts, the same executable supports deployment and setup valida
 ```powershell
 .\VMClusterDevTools.exe --help | Out-Host
 .\VMClusterDevTools.exe --validate --cluster "Development lab" --agents "dev-node-01" | Out-Host
-.\VMClusterDevTools.exe --deploy --cluster "Development lab" --agents "dev-node-01" --actions "Deploy MyComponent" | Out-Host
+.\VMClusterDevTools.exe --deploy --cluster "Development lab" --agents "dev-node-01" --actions "Deploy MyComponent" --configuration Release | Out-Host
 ```
 
 Replace the example names with entries from your saved configuration. Piping to `Out-Host` makes PowerShell wait for this GUI executable to finish while displaying its console output.
@@ -290,12 +290,13 @@ Replace the example names with entries from your saved configuration. Piping to 
 | `--cluster` | Required cluster name. |
 | `--agents` | Comma- or semicolon-separated hostnames. If omitted, targets **every agent** in the cluster. |
 | `--actions` | Comma- or semicolon-separated action names for deployment. If omitted, runs **every configured action**, regardless of UI selections. |
+| `--configuration` | `Debug` or `Release` for `--deploy`. Defaults to `Debug` and does not reuse the desktop app's selection. |
 | `--config` | Optional path to another configuration file. Defaults to the LocalAppData configuration. |
 
-Actions still run in configuration order, not the order supplied on the command line.
+The build configuration controls `{configuration}` substitution and [Release filename mappings](#reusable-deploy-paths). Actions still run in configuration order, not the order supplied on the command line.
 
 > [!IMPORTANT]
-> Always specify `--agents` and `--actions` for a narrowly scoped scripted deployment. The CLI currently uses **Debug** path substitution and does not expose a build-configuration option or reuse the UI's Release selection.
+> Always specify `--agents` and `--actions` for a narrowly scoped scripted deployment.
 >
 > Inspect the output, not just the exit code: validation reports failed checks in its output, and remote command exit codes do not automatically make a deployment fail.
 

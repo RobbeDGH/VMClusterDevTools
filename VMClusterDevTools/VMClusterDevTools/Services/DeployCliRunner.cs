@@ -36,7 +36,10 @@ public sealed class DeployCliRunner
         _output.WriteLine($"Cluster: {cluster.Name}");
         _output.WriteLine($"Agents: {string.Join(", ", selectedAgents.Select(a => a.Hostname))}");
         if (options.Mode == CliMode.Execute)
+        {
+            _output.WriteLine($"Build configuration: {options.BuildConfiguration}");
             _output.WriteLine($"Actions: {string.Join(", ", config.Actions.Where(a => a.Enabled).Select(a => a.Name))}");
+        }
 
         if (options.Mode == CliMode.Validate)
         {
@@ -55,7 +58,8 @@ public sealed class DeployCliRunner
         var executeService = new DeployService(
             config,
             logger,
-            onAgentComplete: (agent, success) => agentSuccess[agent.Hostname] = success);
+            onAgentComplete: (agent, success) => agentSuccess[agent.Hostname] = success,
+            buildConfiguration: options.BuildConfiguration);
 
         await executeService.ExecuteAsync(config.Actions, selectedAgents, ct);
         var success = selectedAgents.All(a => agentSuccess.TryGetValue(a.Hostname, out var ok) && ok);
@@ -117,11 +121,13 @@ public sealed class DeployCliRunner
         _output.WriteLine("VMClusterDevTools CLI deploy mode");
         _output.WriteLine("");
         _output.WriteLine("Usage:");
-        _output.WriteLine("  VMClusterDevTools.exe --deploy --cluster <name> [--actions <a,b,c>] [--agents <x,y>] [--config <path>]");
+        _output.WriteLine("  VMClusterDevTools.exe --deploy --cluster <name> [--actions <a,b,c>] [--agents <x,y>] [--configuration <Debug|Release>] [--config <path>]");
         _output.WriteLine("  VMClusterDevTools.exe --validate --cluster <name> [--agents <x,y>] [--config <path>]");
         _output.WriteLine("");
+        _output.WriteLine("  --configuration defaults to Debug and does not use the desktop app's selection.");
+        _output.WriteLine("");
         _output.WriteLine("Examples:");
-        _output.WriteLine("  VMClusterDevTools.exe --deploy --cluster \"Zoo VMs\" --actions \"Kill DMA,Start DMA\" --agents \"koala\"");
+        _output.WriteLine("  VMClusterDevTools.exe --deploy --cluster \"Development lab\" --actions \"Deploy MyComponent\" --agents \"dev-node-01\" --configuration Release");
         _output.WriteLine("  VMClusterDevTools.exe --validate --cluster \"Crankshaft\" --agents \"SLC-H89-G01,SLC-H89-G02\"");
     }
 
@@ -133,13 +139,14 @@ public sealed class DeployCliRunner
 
     private sealed class CliOptions
     {
-        private CliOptions(CliMode mode, string cluster, string configPath, IReadOnlyList<string> actions, IReadOnlyList<string> agents, bool showHelp)
+        private CliOptions(CliMode mode, string cluster, string configPath, IReadOnlyList<string> actions, IReadOnlyList<string> agents, string buildConfiguration, bool showHelp)
         {
             Mode = mode;
             Cluster = cluster;
             ConfigPath = configPath;
             Actions = actions;
             Agents = agents;
+            BuildConfiguration = buildConfiguration;
             ShowHelp = showHelp;
         }
 
@@ -148,20 +155,41 @@ public sealed class DeployCliRunner
         public string ConfigPath { get; }
         public IReadOnlyList<string> Actions { get; }
         public IReadOnlyList<string> Agents { get; }
+        public string BuildConfiguration { get; }
         public bool ShowHelp { get; }
 
         public static CliOptions Parse(string[] args, string defaultConfigPath)
         {
             if (args.Any(a => string.Equals(a, "--help", StringComparison.OrdinalIgnoreCase) || string.Equals(a, "-h", StringComparison.OrdinalIgnoreCase)))
-                return new CliOptions(CliMode.Execute, "", defaultConfigPath, [], [], showHelp: true);
+                return new CliOptions(CliMode.Execute, "", defaultConfigPath, [], [], "Debug", showHelp: true);
 
             var mode = GetMode(args);
             var cluster = GetValue(args, "--cluster") ?? throw new InvalidOperationException("Missing required argument: --cluster <name>.");
             var configPath = GetValue(args, "--config") ?? defaultConfigPath;
             var actions = SplitList(GetValue(args, "--actions"));
             var agents = SplitList(GetValue(args, "--agents"));
+            var buildConfiguration = GetBuildConfiguration(args, mode);
 
-            return new CliOptions(mode, cluster, configPath, actions, agents, showHelp: false);
+            return new CliOptions(mode, cluster, configPath, actions, agents, buildConfiguration, showHelp: false);
+        }
+
+        private static string GetBuildConfiguration(string[] args, CliMode mode)
+        {
+            var index = Array.FindIndex(args, arg => string.Equals(arg, "--configuration", StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+                return "Debug";
+
+            if (mode != CliMode.Execute)
+                throw new InvalidOperationException("--configuration is only supported with --deploy.");
+
+            var value = index + 1 < args.Length ? args[index + 1] : null;
+            if (string.Equals(value, "Debug", StringComparison.OrdinalIgnoreCase))
+                return "Debug";
+
+            if (string.Equals(value, "Release", StringComparison.OrdinalIgnoreCase))
+                return "Release";
+
+            throw new InvalidOperationException("--configuration requires a value of Debug or Release.");
         }
 
         private static CliMode GetMode(string[] args)
