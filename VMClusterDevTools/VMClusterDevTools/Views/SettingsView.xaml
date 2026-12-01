@@ -507,6 +507,8 @@
                                                          VerticalScrollBarVisibility="Auto"
                                                          TextChanged="TxtFlFiles_TextChanged"/>
                                             </DockPanel>
+                                            <TextBlock Text="Use Debug filenames. For Release builds, configured mappings replace them (Settings → Release filenames)."
+                                                       Foreground="{DynamicResource SubtextBrush}" TextWrapping="Wrap" Margin="118,0,0,8"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                                 <TextBlock Text="Max retries:" Style="{StaticResource LabelStyle}" Width="110"/>
                                                 <TextBox x:Name="TxtFlRetries" Width="60" TextChanged="TxtFlRetries_TextChanged"/>
