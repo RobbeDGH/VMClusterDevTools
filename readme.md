@@ -80,6 +80,8 @@ In **Deploy**, select a cluster, choose the agents to target, select **Debug** o
 
 Actions run in their configured order, with steps executed in sequence on each agent. Different agents run in parallel, so there is no cluster-wide barrier between actions.
 
+Output headers show action and step counters, such as **Action [1/3]** and **Step [2/4]**. Subtly different colors distinguish actions from their steps, and completed actions keep their counters alongside a checkmark.
+
 For example, you can configure a workflow that stops a component, copies its binaries, and starts it again. The building blocks are:
 
 | Step | Use it for |

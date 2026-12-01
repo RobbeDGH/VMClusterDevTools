@@ -16,6 +16,8 @@
     <SolidColorBrush x:Key="YellowBrush"    Color="#f9e2af"/>
     <SolidColorBrush x:Key="LogBg"          Color="#181825"/>
     <SolidColorBrush x:Key="LogFg"          Color="#cdd6f4"/>
+    <SolidColorBrush x:Key="DeployActionLogBrush" Color="#b4c9ed"/>
+    <SolidColorBrush x:Key="DeployStepLogBrush" Color="#c7bedc"/>
     <SolidColorBrush x:Key="AccentFgBrush"  Color="#1e1e2e"/>
     <!-- Chip checked state colours -->
     <SolidColorBrush x:Key="ChipCheckedBg"  Color="#89b4fa"/>

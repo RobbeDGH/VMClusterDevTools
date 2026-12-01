@@ -184,7 +184,7 @@ public class DeployService
                     var action = enabledActions[acti];
 
                     log("");
-                    log($"┌─ Action: {action.Name}");
+                    log($"┌─ Action [{acti + 1}/{totalActions}]: {action.Name}");
                     var actionSteps = action.Steps.Count;
 
                     for (int si = 0; si < actionSteps; si++)

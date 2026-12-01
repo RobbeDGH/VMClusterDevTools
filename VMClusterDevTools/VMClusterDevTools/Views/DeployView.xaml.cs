@@ -183,9 +183,9 @@ public partial class DeployView : UserControl
                 !_agentLogContexts.TryGetValue(agent.Hostname, out var context)) return;
 
             var timestamp = DateTimeOffset.Now.ToString("HH:mm:ss");
-            if (message.StartsWith("┌─ Action: ", StringComparison.Ordinal))
+            if (message.StartsWith("┌─ Action [", StringComparison.Ordinal))
             {
-                var action = CreateLogTreeItem($"[{timestamp}] {message[3..]}");
+                var action = CreateLogTreeItem($"[{timestamp}] {message[3..]}", "DeployActionLogBrush");
                 action.IsExpanded = true;
                 logTree.Items.Add(action);
                 context.Action = action;
@@ -195,7 +195,7 @@ public partial class DeployView : UserControl
 
             if (message.StartsWith("│  ├─ Step ", StringComparison.Ordinal))
             {
-                var step = CreateLogTreeItem($"[{timestamp}] {message[6..]}");
+                var step = CreateLogTreeItem($"[{timestamp}] {message[6..]}", "DeployStepLogBrush");
                 if (context.Action is null)
                     logTree.Items.Add(step);
                 else
@@ -208,7 +208,7 @@ public partial class DeployView : UserControl
             if (message.StartsWith("└─ Done: ", StringComparison.Ordinal))
             {
                 if (context.Action is not null)
-                    context.Action.Header = $"[{timestamp}] Action: {message[9..]} ✔";
+                    context.Action.Header = $"{context.Action.Header} ✔";
 
                 context.Step = null;
                 context.Action = null;
@@ -227,12 +227,16 @@ public partial class DeployView : UserControl
         };
     }
 
-    private TreeViewItem CreateLogTreeItem(string header) =>
-        new()
+    private TreeViewItem CreateLogTreeItem(string header, string foregroundResource = "LogFg")
+    {
+        var item = new TreeViewItem
         {
             Header = header,
-            Foreground = TryFindResource("LogFg") as Brush ?? Brushes.White,
         };
+
+        item.SetResourceReference(ForegroundProperty, foregroundResource);
+        return item;
+    }
 
     private void UpdateAgentTabHeader(Agent agent, int stepsDone, int totalSteps)
     {
