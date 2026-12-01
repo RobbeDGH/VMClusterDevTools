@@ -251,6 +251,7 @@ record SLLogEntry(string Level, string[] Fields, string[] ContinuationLines)
 - Created fresh on each navigation: `new SettingsView(_appConfig, ConfigPath, ApplyThemeFromSettings, _isDarkTheme)`
 - Fires `Saved` (reloads config + nav to deploy) or `Cancelled` (nav to deploy)
 - Edits `appsettings.json` directly
+- The **Release filenames** tab edits Debug-to-Release filename mappings used by file-list deploy steps
 - The selected cluster's **Validate setup** button verifies each node's `\\<agent>\c$` access and runs a remote command through WinRM with PsExec fallback, showing C$, command, transport, and detail columns in a per-node results grid
 - Actions can be reordered by drag and drop or deep-copied with **Duplicate**
 

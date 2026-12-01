@@ -34,6 +34,8 @@ public partial class SettingsView : UserControl
     private DropInsertionAdorner? _actionDropAdorner;
     private DropInsertionAdorner? _stepDropAdorner;
 
+    public ObservableCollection<ReleaseFileNameRow> ReleaseFileNames { get; } = [];
+
     public event Action? Saved;
     public event Action? Cancelled;
 
@@ -54,6 +56,9 @@ public partial class SettingsView : UserControl
             .ToList();
 
         _actions = CloneActions(config.Actions);
+
+        foreach (var (debugFileName, releaseFileName) in config.BuildConfigurationReleaseFileNames)
+            ReleaseFileNames.Add(new ReleaseFileNameRow { DebugFileName = debugFileName, ReleaseFileName = releaseFileName });
 
         TxtPsExecPath.Text = config.PsExecPath;
         ClusterList.ItemsSource = _clusters;
@@ -82,6 +87,23 @@ public partial class SettingsView : UserControl
     {
         BtnThemeToggle.Content = isDark ? "☀ Switch to light mode" : "🌙 Switch to dark mode";
         BtnThemeToggle.Tag = isDark ? "dark" : "light";
+    }
+
+    public sealed class ReleaseFileNameRow
+    {
+        public string DebugFileName { get; set; } = "";
+        public string ReleaseFileName { get; set; } = "";
+    }
+
+    private void BtnAddReleaseFileName_Click(object sender, RoutedEventArgs e)
+    {
+        ReleaseFileNames.Add(new ReleaseFileNameRow());
+    }
+
+    private void BtnRemoveReleaseFileName_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ReleaseFileNameRow row })
+            ReleaseFileNames.Remove(row);
     }
 
     private void BtnThemeToggle_Click(object sender, RoutedEventArgs e)
@@ -975,6 +997,33 @@ public partial class SettingsView : UserControl
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
+        var releaseFileNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var row in ReleaseFileNames)
+        {
+            var debugFileName = row.DebugFileName.Trim();
+            var releaseFileName = row.ReleaseFileName.Trim();
+            if (debugFileName.Length == 0 || releaseFileName.Length == 0)
+            {
+                MessageBox.Show(
+                    "Each Release filename mapping must have both a Debug filename and a Release filename.",
+                    "Release filenames",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            if (!releaseFileNames.TryAdd(debugFileName, releaseFileName))
+            {
+                MessageBox.Show(
+                    $"The Debug filename '{debugFileName}' is listed more than once.",
+                    "Release filenames",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+        }
+
         var duplicateAgents = _clusters
             .Select(cluster => new DuplicateAgentNames(cluster.Name, GetDuplicateAgentNames(cluster)))
             .Where(cluster => cluster.AgentNames.Count > 0)
@@ -997,6 +1046,7 @@ public partial class SettingsView : UserControl
         _config.PsExecPath = TxtPsExecPath.Text.Trim();
         _config.Clusters = _clusters;
         _config.Actions = _actions;
+        _config.BuildConfigurationReleaseFileNames = releaseFileNames;
         _config.Save(_configPath);
         Saved?.Invoke();
     }

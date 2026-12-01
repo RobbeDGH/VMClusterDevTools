@@ -536,6 +536,48 @@
                     </Grid>
                 </Grid>
             </TabItem>
+
+            <TabItem Header="Release filenames">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Map Debug filenames to their Release equivalents when deploying a Release build."
+                               Foreground="{DynamicResource SubtextBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <Grid Grid.Row="1" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="84"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Debug filename" Style="{StaticResource LabelStyle}"/>
+                        <TextBlock Grid.Column="1" Text="Release filename" Style="{StaticResource LabelStyle}"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding ReleaseFileNames, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="84"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding DebugFileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+                                        <TextBox Grid.Column="1" Text="{Binding ReleaseFileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+                                        <Button Grid.Column="2" Content="Remove" Tag="{Binding}" Click="BtnRemoveReleaseFileName_Click"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Button Grid.Row="3" Content="+ Add" HorizontalAlignment="Left" Margin="0,6,0,0"
+                            Click="BtnAddReleaseFileName_Click"/>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <!-- Save / Cancel -->
