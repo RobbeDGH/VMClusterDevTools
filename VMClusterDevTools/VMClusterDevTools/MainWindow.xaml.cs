@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Collections.Concurrent;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -12,6 +13,7 @@ public partial class MainWindow : Window
 {
     private AppConfig _appConfig = new();
     private Cluster? _selectedCluster;
+    private Exception? _configLoadError;
 
     private static string ConfigPath => AppDataPaths.ConfigPath;
     private static string LastThemePath => Path.Combine(AppDataPaths.CacheDirectory, ".last-theme");
@@ -33,7 +35,10 @@ public partial class MainWindow : Window
         ConfigPage.ClusterChanged += OnClusterChanged;
         var theme = ReadLastTheme() == "light" ? "light" : "dark";
         ApplyTheme(theme, updateDwm: false);
-        LoadConfig();
+        if (LoadConfig())
+            ShowStartupExperience();
+        else
+            ShowConfigRecovery();
     }
 
     private void Window_SourceInitialized(object sender, EventArgs e)
@@ -122,8 +127,16 @@ public partial class MainWindow : Window
         var view = new SettingsView(_appConfig, ConfigPath, ApplyThemeFromSettings, _isDarkTheme);
         view.Saved += () =>
         {
-            LoadConfig();
-            NavigateTo("deploy");
+            if (LoadConfig())
+            {
+                ShowStartupExperience();
+                if (_appConfig.Clusters.Count > 0)
+                    NavigateTo("deploy");
+            }
+            else
+            {
+                ShowConfigRecovery();
+            }
         };
         view.Cancelled += () => NavigateTo("deploy");
         SettingsHost.Child = view;
@@ -152,6 +165,146 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ShowStartupExperience()
+    {
+        if (_appConfig.Clusters.Count == 0)
+        {
+            AppShell.IsEnabled = false;
+            FirstRunOverlay.Visibility = Visibility.Visible;
+            FirstRunPanel.Visibility = Visibility.Visible;
+            ConfigRecoveryPanel.Visibility = Visibility.Collapsed;
+            FirstRunClusterName.Clear();
+            FirstRunAgentHostnames.Clear();
+            FirstRunStatus.Text = "";
+            return;
+        }
+
+        FirstRunOverlay.Visibility = Visibility.Collapsed;
+        AppShell.IsEnabled = true;
+    }
+
+    private void ShowConfigRecovery()
+    {
+        AppShell.IsEnabled = false;
+        FirstRunOverlay.Visibility = Visibility.Visible;
+        FirstRunPanel.Visibility = Visibility.Collapsed;
+        ConfigRecoveryPanel.Visibility = Visibility.Visible;
+        ConfigRecoveryDetails.Text = $"{ConfigPath}{Environment.NewLine}{_configLoadError?.Message}";
+    }
+
+    private void BtnRetryConfigLoad_Click(object sender, RoutedEventArgs e)
+    {
+        if (!LoadConfig())
+        {
+            ShowConfigRecovery();
+            return;
+        }
+
+        ShowStartupExperience();
+        if (_appConfig.Clusters.Count > 0)
+            NavigateTo("deploy");
+    }
+
+    private void BtnSaveFirstRunCluster_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TryBuildFirstRunCluster(out var cluster))
+            return;
+
+        _appConfig.Clusters.Add(cluster!);
+        try
+        {
+            _appConfig.Save(ConfigPath);
+        }
+        catch (Exception ex)
+        {
+            _appConfig.Clusters.Remove(cluster!);
+            SetFirstRunStatus($"Could not save configuration: {ex.Message}", isError: true);
+            return;
+        }
+
+        if (!LoadConfig())
+        {
+            ShowConfigRecovery();
+            return;
+        }
+
+        ShowStartupExperience();
+        NavigateTo("deploy");
+    }
+
+    private async void BtnCheckFirstRunConnectivity_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TryBuildFirstRunCluster(out var cluster))
+            return;
+
+        BtnCheckFirstRunConnectivity.IsEnabled = false;
+        BtnSaveFirstRunCluster.IsEnabled = false;
+        SetFirstRunStatus("Checking cluster connectivity...");
+
+        try
+        {
+            var results = new ConcurrentBag<AgentSetupValidationResult>();
+            var service = new DeployService(_appConfig, _ => _ => { });
+            await service.ValidateClusterSetupAsync(cluster!, results.Add);
+
+            var orderedResults = results.OrderBy(result => result.AgentName, StringComparer.OrdinalIgnoreCase).ToList();
+            var allSuccessful = orderedResults.Count == cluster!.Agents.Count &&
+                orderedResults.All(result => result.IsAdminShareAccessible && result.IsRemoteCommandSuccessful);
+            var summary = string.Join(
+                Environment.NewLine,
+                orderedResults.Select(result =>
+                    $"{result.AgentName}: C$ {(result.IsAdminShareAccessible ? "accessible" : "unavailable")}; remote command {(result.IsRemoteCommandSuccessful ? "OK" : "failed")}"));
+            SetFirstRunStatus(summary, isError: !allSuccessful, isSuccess: allSuccessful);
+        }
+        catch (Exception ex)
+        {
+            SetFirstRunStatus($"Connectivity check failed: {ex.Message}", isError: true);
+        }
+        finally
+        {
+            BtnCheckFirstRunConnectivity.IsEnabled = true;
+            BtnSaveFirstRunCluster.IsEnabled = true;
+        }
+    }
+
+    private bool TryBuildFirstRunCluster(out Cluster? cluster)
+    {
+        cluster = null;
+        var clusterName = FirstRunClusterName.Text.Trim();
+        if (clusterName.Length == 0)
+        {
+            SetFirstRunStatus("Enter a cluster name.", isError: true);
+            FirstRunClusterName.Focus();
+            return false;
+        }
+
+        var hostnames = FirstRunAgentHostnames.Text
+            .Split(['\r', '\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (hostnames.Count == 0)
+        {
+            SetFirstRunStatus("Enter at least one agent hostname.", isError: true);
+            FirstRunAgentHostnames.Focus();
+            return false;
+        }
+
+        cluster = new Cluster
+        {
+            Name = clusterName,
+            Agents = hostnames.Select(hostname => new Agent { Hostname = hostname, Enabled = true }).ToList()
+        };
+        return true;
+    }
+
+    private void SetFirstRunStatus(string message, bool isError = false, bool isSuccess = false)
+    {
+        FirstRunStatus.Text = message;
+        var brushKey = isError ? "RedBrush" : isSuccess ? "GreenBrush" : "SubtextBrush";
+        if (TryFindResource(brushKey) is System.Windows.Media.Brush brush)
+            FirstRunStatus.Foreground = brush;
+    }
+
     private static string? ReadLastTheme()
     {
         try { return File.Exists(LastThemePath) ? File.ReadAllText(LastThemePath).Trim() : null; }
@@ -164,17 +317,22 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void LoadConfig()
+    private bool LoadConfig()
     {
+        AppConfig config;
         try
         {
-            _appConfig = AppConfig.Load(ConfigPath);
+            config = AppConfig.Load(ConfigPath);
         }
-        catch
+        catch (Exception ex)
         {
-            _appConfig = new AppConfig();
+            _configLoadError = ex;
+            return false;
         }
 
+        _appConfig = config;
+        _configLoadError = null;
         DeployPage.SetConfig(_appConfig);
+        return true;
     }
 }

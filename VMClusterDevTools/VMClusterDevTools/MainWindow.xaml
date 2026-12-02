@@ -167,12 +167,13 @@
     </Window.Resources>
 
     <!-- Root: sidebar + content -->
-    <DockPanel>
-        <!-- Sidebar -->
-        <Border DockPanel.Dock="Left" Width="48" Background="{DynamicResource SurfaceBrush}">
-            <DockPanel LastChildFill="False">
-                <!-- Top icons -->
-                <StackPanel DockPanel.Dock="Top">
+    <Grid>
+        <DockPanel x:Name="AppShell">
+            <!-- Sidebar -->
+            <Border DockPanel.Dock="Left" Width="48" Background="{DynamicResource SurfaceBrush}">
+                <DockPanel LastChildFill="False">
+                    <!-- Top icons -->
+                    <StackPanel DockPanel.Dock="Top">
                     <ToggleButton x:Name="NavHealth" Style="{StaticResource SidebarButtonStyle}"
                                   ToolTip="Health"
                                   Checked="NavHealth_Checked">
@@ -211,28 +212,82 @@
                         <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
                               Data="M2 2H14V14H2V2ZM3 3V13H13V3H3ZM5 5H11V6H5V5ZM5 7H11V8H5V7ZM5 9H9V10H5V9Z"/>
                     </ToggleButton>
-                </StackPanel>
-                <!-- Bottom icons -->
-                <StackPanel DockPanel.Dock="Bottom">
+                    </StackPanel>
+                    <!-- Bottom icons -->
+                    <StackPanel DockPanel.Dock="Bottom">
                     <ToggleButton x:Name="NavSettings" Style="{StaticResource SidebarButtonStyle}"
                                   ToolTip="Settings"
                                   Checked="NavSettings_Checked">
                         <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
                               Data="M6.5 0.5L6.2 2.3C5.7 2.5 5.2 2.7 4.8 3L3.1 2.2L1.6 4.8L3.1 5.9C3 6.3 3 6.7 3.1 7.1L1.6 8.2L3.1 10.8L4.8 10C5.2 10.3 5.7 10.5 6.2 10.7L6.5 12.5H9.5L9.8 10.7C10.3 10.5 10.8 10.3 11.2 10L12.9 10.8L14.4 8.2L12.9 7.1C13 6.7 13 6.3 12.9 5.9L14.4 4.8L12.9 2.2L11.2 3C10.8 2.7 10.3 2.5 9.8 2.3L9.5 0.5H6.5Z M8 4.5C9.38 4.5 10.5 5.62 10.5 7C10.5 8.38 9.38 9.5 8 9.5C6.62 9.5 5.5 8.38 5.5 7C5.5 5.62 6.62 4.5 8 4.5Z M8 5.5C7.17 5.5 6.5 6.17 6.5 7C6.5 7.83 7.17 8.5 8 8.5C8.83 8.5 9.5 7.83 9.5 7C9.5 6.17 8.83 5.5 8 5.5Z"/>
                     </ToggleButton>
-                </StackPanel>
-            </DockPanel>
-        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
-        <!-- Content area -->
-        <Grid>
-            <views:HealthView x:Name="HealthPage" Visibility="Collapsed"/>
-            <views:DeployView x:Name="DeployPage"/>
-            <views:LogsView x:Name="LogsPage" Visibility="Collapsed"/>
-            <views:UpgradeView x:Name="UpgradePage" Visibility="Collapsed"/>
-            <views:AttachView x:Name="AttachPage" Visibility="Collapsed"/>
-            <views:ConfigView x:Name="ConfigPage" Visibility="Collapsed"/>
-            <Border x:Name="SettingsHost" Background="{DynamicResource WindowBg}" Visibility="Collapsed"/>
+            <!-- Content area -->
+            <Grid>
+                <views:HealthView x:Name="HealthPage" Visibility="Collapsed"/>
+                <views:DeployView x:Name="DeployPage"/>
+                <views:LogsView x:Name="LogsPage" Visibility="Collapsed"/>
+                <views:UpgradeView x:Name="UpgradePage" Visibility="Collapsed"/>
+                <views:AttachView x:Name="AttachPage" Visibility="Collapsed"/>
+                <views:ConfigView x:Name="ConfigPage" Visibility="Collapsed"/>
+                <Border x:Name="SettingsHost" Background="{DynamicResource WindowBg}" Visibility="Collapsed"/>
+            </Grid>
+        </DockPanel>
+
+        <Grid x:Name="FirstRunOverlay" Background="{DynamicResource WindowBg}" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Border Width="620" MaxWidth="620" Padding="36" Margin="24"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource Surface2Brush}" BorderThickness="1" CornerRadius="10">
+                    <StackPanel>
+                        <StackPanel x:Name="FirstRunPanel">
+                            <TextBlock Text="Welcome to Cluster DevKit" FontSize="26" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                            <TextBlock Text="Add your first cluster to get started. You can add more clusters and adjust settings later."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource SubtextBrush}" Margin="0,0,0,24"/>
+
+                            <TextBlock Text="Cluster name" Margin="0,0,0,6" FontWeight="SemiBold"/>
+                            <TextBox x:Name="FirstRunClusterName" Height="36" Padding="10,7"
+                                     Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}"
+                                     BorderBrush="{DynamicResource Surface2Brush}"/>
+
+                            <TextBlock Text="Agent hostnames" Margin="0,18,0,6" FontWeight="SemiBold"/>
+                            <TextBox x:Name="FirstRunAgentHostnames" MinHeight="110" Padding="10"
+                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}"
+                                     BorderBrush="{DynamicResource Surface2Brush}"/>
+                            <TextBlock Text="Enter one hostname per line. You can also separate names with commas or semicolons."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource SubtextBrush}" Margin="0,6,0,18"/>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="BtnCheckFirstRunConnectivity" Content="Check connectivity"
+                                        Margin="0,0,8,0" Click="BtnCheckFirstRunConnectivity_Click"/>
+                                <Button x:Name="BtnSaveFirstRunCluster" Content="Save and get started"
+                                        Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentFgBrush}"
+                                        Click="BtnSaveFirstRunCluster_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="FirstRunStatus" TextWrapping="Wrap" Margin="0,16,0,0"
+                                       Foreground="{DynamicResource SubtextBrush}"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="ConfigRecoveryPanel" Visibility="Collapsed">
+                            <TextBlock Text="Could not load your configuration" FontSize="24" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                            <TextBlock Text="The app has not started onboarding, and your configuration was not overwritten. Fix the file and try again."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource SubtextBrush}" Margin="0,0,0,16"/>
+                            <TextBlock x:Name="ConfigRecoveryDetails" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource RedBrush}" Margin="0,0,0,18"/>
+                            <Button Content="Retry loading configuration" HorizontalAlignment="Right"
+                                    Click="BtnRetryConfigLoad_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
         </Grid>
-    </DockPanel>
+    </Grid>
 </Window>
