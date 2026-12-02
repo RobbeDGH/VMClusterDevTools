@@ -145,6 +145,8 @@ This view **reads upgrade logs**; it does not launch an upgrade.
 
 Open the relevant solution in Visual Studio and make sure the remote debugger is running on the agent. In **Attach**, choose a cluster and agent, then click a supported process such as SLNet, SLDataMiner, or Orchestrator.
 
+Attach buttons stay disabled while availability is being checked or when they show a cross. Hover over a disabled button to see why, such as a solution not being open, multiple matching Visual Studio instances, an unreachable agent, or a process not being found. After resolving the issue, click **Refresh** to check availability again.
+
 Cluster DevKit uses the saved agent hostname, so you don't have to re-enter the remote hostname, port, or connection details each time. It uses Visual Studio's own COM automation API (EnvDTE) to tell a running Visual Studio instance to attach with the appropriate native or managed debug engine. Visual Studio handles the debugging itself. For predictable selection, keep one instance of the relevant solution open.
 
 To debug multiple VMs at the same time, attach to the first agent, then select another agent and click its process. Existing attachments stay active as you switch agents. The **Current attachments** list shows what's attached and lets you **Refresh** the list or **Detach** an individual process.

@@ -8,6 +8,8 @@ using Thread = System.Threading.Thread;
 
 namespace VMClusterDevTools.Services;
 
+public sealed record AttachAvailability(bool CanAttach, string Reason);
+
 public record DebugAttachmentInfo(
     int VisualStudioProcessId,
     string SolutionPath,
@@ -27,33 +29,41 @@ public static class VisualStudioHelper
     private const int DefaultRemoteDebugPort = 4026;
 
     /// <summary>
-    /// Returns true only when both conditions are met:
+    /// Reports availability and the reason when attaching is unavailable:
     ///   1. Exactly one VS instance has the given solution open.
     ///   2. The target process is running on the remote agent.
     /// </summary>
-    public static bool CanAttach(string agentHostname, AttachProcessConfig process)
+    public static AttachAvailability GetAttachAvailability(string agentHostname, AttachProcessConfig process)
     {
         try
         {
             var instances = GetRunningInstances();
+            if (instances.Count == 0)
+                return new(false, "No running Visual Studio instance was found.");
+
             var matching = instances
                 .Where(i => !string.IsNullOrEmpty(i.Solution)
                             && i.Solution.Contains(process.SolutionName, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-            if (matching.Count != 1)
-                return false;
+            if (matching.Count == 0)
+                return new(false, $"Solution '{process.SolutionName}' is not open in Visual Studio.");
+
+            if (matching.Count > 1)
+                return new(false, $"Multiple Visual Studio instances have '{process.SolutionName}' open. Keep only one matching instance open.");
 
             var debugger = (Debugger2)matching[0].Dte.Debugger;
             var transport = debugger.Transports.Item("Default");
             var qualifier = $"{agentHostname}:{DefaultRemoteDebugPort}";
             var processes = debugger.GetProcesses(transport, qualifier);
 
-            return FindProcess(processes, process.ProcessName) is not null;
+            return FindProcess(processes, process.ProcessName) is not null
+                ? new(true, "")
+                : new(false, $"Process '{process.ProcessName}' was not found on '{qualifier}'. Make sure it is running.");
         }
-        catch
+        catch (Exception ex)
         {
-            return false;
+            return new(false, $"Could not check attach availability on '{agentHostname}'. Check Visual Studio and the remote debugger. {ex.Message}");
         }
     }
 

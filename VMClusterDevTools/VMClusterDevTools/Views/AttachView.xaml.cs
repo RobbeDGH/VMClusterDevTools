@@ -139,7 +139,7 @@ public partial class AttachView : UserControl
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var logFileBtnStyle = (Style)FindResource("LogFileButtonStyle");
-        var indicators = new List<(TextBlock Indicator, AttachProcessConfig Process)>();
+        var indicators = new List<(Button Button, TextBlock Indicator, AttachProcessConfig Process)>();
 
         for (int col = 0; col < categories.Count; col++)
         {
@@ -166,8 +166,10 @@ public partial class AttachView : UserControl
                     Style = logFileBtnStyle,
                     Cursor = System.Windows.Input.Cursors.Hand,
                     Tag = process,
-                    ToolTip = $"{process.ProcessName} ({process.CodeType.ToDisplayString()})\nSolution: {process.SolutionName}",
+                    IsEnabled = false,
+                    ToolTip = "Checking attach availability...",
                 };
+                ToolTipService.SetShowOnDisabled(btn, true);
 
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
                 var indicator = new TextBlock
@@ -191,7 +193,7 @@ public partial class AttachView : UserControl
                 btn.Click += AttachProcessButton_Click;
                 stack.Children.Add(btn);
 
-                indicators.Add((indicator, process));
+                indicators.Add((btn, indicator, process));
             }
 
             Grid.SetRow(stack, 1);
@@ -207,24 +209,36 @@ public partial class AttachView : UserControl
 
     private async Task RefreshAttachIndicatorsAsync(
         Agent agent,
-        List<(TextBlock Indicator, AttachProcessConfig Process)> indicators,
+        List<(Button Button, TextBlock Indicator, AttachProcessConfig Process)> indicators,
         int version,
         CancellationToken ct)
     {
         var hostname = agent.Hostname;
-        var reachability = await AgentReachability.CheckAsync(hostname, ct);
+        AgentReachabilityResult reachability;
+        try
+        {
+            reachability = await AgentReachability.CheckAsync(hostname, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (ct.IsCancellationRequested || version != _attachProcessLoadVersion)
+            return;
+
         if (!reachability.IsReachable)
         {
-            foreach (var (indicator, _) in indicators)
+            foreach (var (button, indicator, process) in indicators)
             {
-                indicator.Text = "\u2718";
-                indicator.SetResourceReference(TextBlock.ForegroundProperty, "RedBrush");
+                SetAttachAvailability(button, indicator, process,
+                    new(false, $"Agent '{hostname}' is unreachable: {reachability.Detail}"));
             }
 
             return;
         }
 
-        foreach (var (indicator, process) in indicators)
+        foreach (var (button, indicator, process) in indicators)
         {
             try
             {
@@ -235,10 +249,10 @@ public partial class AttachView : UserControl
                 return;
             }
 
-            bool canAttach;
+            AttachAvailability availability;
             try
             {
-                canAttach = await Task.Run(() => VisualStudioHelper.CanAttach(hostname, process), ct);
+                availability = await Task.Run(() => VisualStudioHelper.GetAttachAvailability(hostname, process), ct);
             }
             catch (OperationCanceledException)
             {
@@ -252,9 +266,25 @@ public partial class AttachView : UserControl
             if (ct.IsCancellationRequested || version != _attachProcessLoadVersion)
                 return;
 
-            indicator.Text = canAttach ? "\u2714" : "\u2718";
-            indicator.SetResourceReference(TextBlock.ForegroundProperty, canAttach ? "GreenBrush" : "RedBrush");
+            SetAttachAvailability(button, indicator, process, availability);
         }
+    }
+
+    private static void SetAttachAvailability(
+        Button button, TextBlock indicator, AttachProcessConfig process, AttachAvailability availability)
+    {
+        button.IsEnabled = availability.CanAttach;
+        button.ToolTip = $"{process.ProcessName} ({process.CodeType.ToDisplayString()})\nSolution: {process.SolutionName}" +
+            (availability.CanAttach ? "" : $"\n\n{availability.Reason}\nClick Refresh to check again.");
+        indicator.Text = availability.CanAttach ? "\u2714" : "\u2718";
+        indicator.SetResourceReference(TextBlock.ForegroundProperty, availability.CanAttach ? "GreenBrush" : "RedBrush");
+    }
+
+    private void RefreshSelectedAgentAvailability()
+    {
+        var agent = AttachAgentSelector.Items.OfType<ToggleButton>()
+            .FirstOrDefault(button => button.IsChecked == true)?.Tag as Agent;
+        PopulateAttachProcesses(agent);
     }
 
     private async void AttachProcessButton_Click(object sender, RoutedEventArgs e)
@@ -276,6 +306,7 @@ public partial class AttachView : UserControl
             return;
 
         button.IsEnabled = false;
+        button.ToolTip = "Attaching debugger...";
         CancelIndicatorRefresh();
         try
         {
@@ -284,7 +315,7 @@ public partial class AttachView : UserControl
         }
         finally
         {
-            button.IsEnabled = true;
+            RefreshSelectedAgentAvailability();
         }
     }
 
@@ -329,6 +360,7 @@ public partial class AttachView : UserControl
 
     private async void BtnRefreshAttachments_Click(object sender, RoutedEventArgs e)
     {
+        RefreshSelectedAgentAvailability();
         await RefreshAttachedProcessesAsync();
     }
 
