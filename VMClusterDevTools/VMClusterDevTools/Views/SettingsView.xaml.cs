@@ -146,7 +146,7 @@ public partial class SettingsView : UserControl
         bool hasCluster = cluster is not null;
         TxtClusterName.IsEnabled = hasCluster;
         AgentList.IsEnabled = hasCluster;
-        BtnValidateCluster.IsEnabled = hasCluster && cluster!.Agents.Count > 0 && !_isValidatingCluster;
+        UpdateValidateClusterButton();
 
         if (hasCluster)
         {
@@ -163,6 +163,9 @@ public partial class SettingsView : UserControl
         UpdateAgentNameEditor();
         UpdateDuplicateAgentWarning();
     }
+
+    private void UpdateValidateClusterButton() =>
+        BtnValidateCluster.IsEnabled = !_isValidatingCluster && SelectedCluster is { Agents.Count: > 0 };
 
     private async void BtnValidateCluster_Click(object sender, RoutedEventArgs e)
     {
@@ -359,6 +362,7 @@ public partial class SettingsView : UserControl
         AgentList.SelectedItem = agent;
         TxtAgentName.Focus();
         TxtAgentName.SelectAll();
+        UpdateValidateClusterButton();
         UpdateDuplicateAgentWarning();
     }
 
@@ -369,6 +373,7 @@ public partial class SettingsView : UserControl
         cluster.Agents.Remove(agent);
         AgentList.Items.Refresh();
         AgentList.SelectedIndex = cluster.Agents.Count > 0 ? 0 : -1;
+        UpdateValidateClusterButton();
         UpdateDuplicateAgentWarning();
     }
 
