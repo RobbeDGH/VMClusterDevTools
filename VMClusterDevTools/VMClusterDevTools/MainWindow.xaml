@@ -262,7 +262,9 @@
                                      Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}"
                                      BorderBrush="{DynamicResource Surface2Brush}"/>
                             <TextBlock Text="Enter one hostname per line. You can also separate names with commas or semicolons."
-                                       TextWrapping="Wrap" Foreground="{DynamicResource SubtextBrush}" Margin="0,6,0,18"/>
+                                       TextWrapping="Wrap" Foreground="{DynamicResource SubtextBrush}" Margin="0,6,0,4"/>
+                            <TextBlock Text="DataMiner as a Service (DaaS) agents are not supported."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource SubtextBrush}" Margin="0,0,0,18"/>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button x:Name="BtnCheckFirstRunConnectivity" Content="Check connectivity"

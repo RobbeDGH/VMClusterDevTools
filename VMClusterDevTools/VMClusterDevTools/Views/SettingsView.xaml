@@ -252,10 +252,15 @@
                             <TextBox x:Name="TxtClusterName" TextChanged="TxtClusterName_TextChanged"/>
                         </DockPanel>
 
-                        <TextBlock x:Name="DuplicateAgentWarning" Grid.Row="1"
-                                   Foreground="{DynamicResource RedBrush}" FontSize="11"
-                                   FontWeight="SemiBold" Margin="0,0,0,8"
-                                   TextWrapping="Wrap" Visibility="Collapsed"/>
+                        <StackPanel Grid.Row="1">
+                            <TextBlock Text="DataMiner as a Service (DaaS) agents are not supported."
+                                       Foreground="{DynamicResource SubtextBrush}" Margin="0,0,0,8"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DuplicateAgentWarning"
+                                       Foreground="{DynamicResource RedBrush}" FontSize="11"
+                                       FontWeight="SemiBold" Margin="0,0,0,8"
+                                       TextWrapping="Wrap" Visibility="Collapsed"/>
+                        </StackPanel>
 
                         <Grid Grid.Row="2">
                             <Grid.RowDefinitions>
