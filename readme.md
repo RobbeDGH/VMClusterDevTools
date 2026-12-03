@@ -8,6 +8,8 @@ Cluster DevKit (`VMClusterDevTools`) is a Windows desktop app for working with D
 
 **A full upgrade is too slow when you just want to test a small code change.** Creating a new upgrade package and installing it on your test cluster adds too much waiting to every edit, build, and test cycle.
 
+You may already have scripts that copy files to a single agent. Those scripts become less flexible when you need to target several agents or rapidly switch between different clusters. Cluster DevKit takes that same simple workflow and scales it from one agent to multiple clusters, with reusable actions and explicit control over which agents receive each deployment.
+
 Cluster DevKit shortens that cycle: build locally, copy the changed components directly to your test VMs, restart what needs restarting, and test or debug immediately. This is a shortcut for development iteration, not a replacement for validating a complete upgrade package.
 
 Instead of repeating the same file copies, remote commands, and folder navigation on every machine, define your cluster once and reuse it across the app.
@@ -77,6 +79,10 @@ You can also use the inspection views without running a deployment.
 ### Deploy a build without repeating the manual steps
 
 In **Deploy**, select a cluster, choose the agents to target, select **Debug** or **Release**, and enable the actions you want. Click **Execute** to run them and inspect the output for each agent.
+
+**Deploy does not build a solution or project automatically.** The **Debug** and **Release** selections tell the app which build outputs to copy; they do not start a build. Build locally before deploying, or add an explicit build command as the first **Command** step in the deploy action, before any file-copy steps.
+
+**Command** steps run on each selected agent, not on your workstation. To build this way, each target agent needs access to the source code and build tools, and subsequent copy steps must be able to read the build output.
 
 Actions run in their configured order, with steps executed in sequence on each agent. Different agents run in parallel, so there is no cluster-wide barrier between actions.
 
@@ -216,11 +222,42 @@ File access and command execution are separate connections. Visual Studio and th
 
 **SMB file access alone is not remote command execution.** For the SMB-based route, the app uses PsExec, which must be allowed to create and communicate with its temporary remote service.
 
-WinRM is preferred by default, using Windows PowerShell remoting on TCP **5985**. If the WinRM transport is unavailable, the app falls back to PsExec. A command failure is not itself a reason to rerun that command through another transport.
+### WinRM or PsExec: which should I use?
 
-For PsExec, allow the required administrative shares, SMB traffic (typically TCP **445**), and Service Control Manager/RPC access according to your organization's policy. The **Remote Service Management** firewall rules are relevant: blocked RPC connections can make PsExec unexpectedly slow even when file shares work.
+Both transports let Cluster DevKit execute commands on an agent. Supporting both means you can use the same deploy actions across environments with different remote-management setups.
 
-WinRM and SMB permissions, firewall rules, and authentication must be configured outside this app. Keep them restricted to trusted management machines and networks; do not expose administrative shares or remote management ports to the public internet.
+| | WinRM (preferred) | PsExec (fallback) |
+|---|---|---|
+| How it runs commands | Uses Windows PowerShell remoting to launch the command on the agent. | Installs and starts a temporary service on the agent through Windows remote service management. |
+| Workstation requirements | Windows PowerShell, which the app invokes as `powershell.exe`. | The PsExec executable, configured in Settings, with its license accepted. |
+| Agent requirements | WinRM service, listener, and Windows PowerShell remoting endpoint enabled; permission to use that endpoint and execute the requested commands. | Accessible administrative shares, including `ADMIN$`, and permission to install/start the temporary service. PowerShell remoting does **not** need to be enabled. |
+| Network requirements | This app uses TCP **5985** and the current Windows identity. | SMB, typically TCP **445**, plus the required Service Control Manager/RPC access. |
+| Best fit | Repeated commands on managed development clusters, especially with working domain authentication. | Agents where WinRM is unavailable but administrative file sharing and remote service management already work. |
+| Common obstacles | Remoting disabled, firewall rules, endpoint permissions, or authentication across workgroups/untrusted domains. | Blocked RPC/SMB, insufficient administrative permissions, remote UAC restrictions, or endpoint protection blocking the temporary service. |
+
+**Prefer WinRM when you can configure it.** It avoids installing a temporary service for each command and is generally faster for actions with many command steps. In a domain environment, connecting by hostname normally allows Kerberos authentication using your current identity.
+
+Yes, **Windows PowerShell remoting must be enabled on the target agent**. An administrator can configure it through policy or, on an approved development machine, run this in an elevated **Windows PowerShell** session on that agent:
+
+```powershell
+Enable-PSRemoting -Force
+```
+
+This changes the agent's remoting and firewall configuration. Follow your organization's policy and restrict access to trusted management machines. Merely having PowerShell installed, or changing its script execution policy, is not enough.
+
+Workgroup machines, IP-address connections, and untrusted domains need additional authentication/trust configuration because Kerberos may not be available. The app does not expose alternate credentials, WinRM HTTPS, or custom ports, so not every remoting configuration is supported. Do not solve authentication failures by broadly trusting every host.
+
+**PsExec works on domain-joined Windows machines too.** Domain membership itself is not a reason to avoid it. Domain policies or firewall profiles can, however, restrict the access it needs. In particular, blocked Service Control Manager RPC traffic can cause long timeouts before Windows falls back to named pipes over SMB, making even a simple command take tens of seconds. Check the **Remote Service Management** firewall rules and endpoint protection policy rather than assuming that accessible file shares guarantee fast command execution.
+
+PsExec is useful when you cannot enable WinRM but already have the required administrative access. It does not bypass authentication, firewall rules, or administrative permissions. Although its transport does not require PowerShell remoting, commands that explicitly invoke PowerShell still require PowerShell to be installed on the agent.
+
+Cluster DevKit tries WinRM first by default and falls back to PsExec when the WinRM transport is unavailable. A command failure is not itself a reason to rerun that command through another transport. Set `"UseWinRm": false` in your user configuration to always use PsExec.
+
+**Neither transport replaces SMB access for file copies.** Even when commands use WinRM, deployment files still travel through the configured file-share paths.
+
+WinRM and SMB permissions, firewall rules, and authentication must be configured outside this app. Keep them restricted to trusted management machines and networks; do not expose administrative shares or remote management ports to the public internet. Use **Validate setup** to check both file access and command execution and see which transport succeeded.
+
+Further reading: [Microsoft's PowerShell remoting security guidance](https://learn.microsoft.com/powershell/scripting/security/remoting/winrm-security) and [PsExec documentation](https://learn.microsoft.com/sysinternals/downloads/psexec).
 
 Some inspection paths assume the standard DataMiner installation layout on `C:`. Deploy destinations can be customized in Settings.
 
