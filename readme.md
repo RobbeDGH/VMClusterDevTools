@@ -198,7 +198,7 @@ flowchart LR
         VS["Visual Studio"]
     end
     subgraph Agent["Each remote agent"]
-        Files["C$ and DataMiner shares"]
+        Files["C$ administrative share"]
         Commands["Commands, processes, and services"]
         Debugger["Remote Debugger"]
     end
@@ -215,7 +215,6 @@ File access and command execution are separate connections. Visual Studio and th
 |---|---|
 | Reachable, resolvable agent hostname | Connecting to the machines configured in Settings. |
 | Access to `\\<agent>\c$` | Reading files and copying deployment outputs through the administrative share. Reads need read access; deployments need write access to their destinations. |
-| Access to `\\<agent>\Skyline DataMiner` | Opening built-in log paths that use the DataMiner share. |
 | **WinRM**, or **PsExec over SMB/RPC** | Running deploy commands and querying remote processes, services, and configuration. |
 | Access to the agent's HTTPS endpoints | API Gateway checks in Health. |
 | Visual Studio Remote Debugger access | Required only for Attach. |
@@ -259,7 +258,7 @@ WinRM and SMB permissions, firewall rules, and authentication must be configured
 
 Further reading: [Microsoft's PowerShell remoting security guidance](https://learn.microsoft.com/powershell/scripting/security/remoting/winrm-security) and [PsExec documentation](https://learn.microsoft.com/sysinternals/downloads/psexec).
 
-Some inspection paths assume the standard DataMiner installation layout on `C:`. Deploy destinations can be customized in Settings.
+Built-in DataMiner log paths use `\\<agent>\c$\Skyline DataMiner\Logging`, so a separate `Skyline DataMiner` share is not required. These and other inspection paths assume the standard DataMiner installation layout on `C:`. For logs stored elsewhere, use **Open custom...** with their full path on the agent. Deploy destinations can be customized in Settings.
 
 ### Remote debugging
 

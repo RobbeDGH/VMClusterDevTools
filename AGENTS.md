@@ -167,7 +167,8 @@ Set `UseWinRm: false` in the LocalAppData `appsettings.json` to always use PsExe
 ```
 (Category, FileName, PathTemplate, IsSLLogFile)
 ```
-PathTemplate uses `{agent}` placeholder (e.g., `\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt`).
+PathTemplate uses `{agent}` placeholder (e.g., `\\{agent}\c$\Skyline DataMiner\Logging\SLDataMiner.txt`).
+Built-in logs use the administrative `c$` share, not a separate `Skyline DataMiner` share.
 
 `IsSLLogFile = true` for native DataMiner logs: **SLErrors.txt, SLDataMiner.txt, SLDMS.txt, SLElement.txt, SLSwarming.txt**
 

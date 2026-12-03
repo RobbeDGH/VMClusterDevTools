@@ -18,20 +18,20 @@ public partial class LogsView : UserControl
 {
     private static readonly (string Category, string FileName, string PathTemplate, bool IsSLLogFile)[] LogFiles =
     [
-        ("Folders", "Logging", @"\\{agent}\Skyline DataMiner\Logging\", false),
+        ("Folders", "Logging", @"\\{agent}\c$\Skyline DataMiner\Logging\", false),
         ("Folders", "DxMs (Data)", @"\\{agent}\c$\ProgramData\Skyline Communications\", false),
         ("Folders", "Upgrades", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\Upgrades", false),
 
-        ("Native", "SLErrors", @"\\{agent}\Skyline DataMiner\Logging\SLErrors.txt", true),
-        ("Native", "SLWatchdog2", @"\\{agent}\Skyline DataMiner\Logging\SLWatchdog2.txt", false),
-        ("Native", "SLDataMiner", @"\\{agent}\Skyline DataMiner\Logging\SLDataMiner.txt", true),
-        ("Native", "SLDMS", @"\\{agent}\Skyline DataMiner\Logging\SLDMS.txt", true),
-        ("Native", "SLElement", @"\\{agent}\Skyline DataMiner\Logging\SLElement.txt", true),
-        ("Native", "SLSwarming", @"\\{agent}\Skyline DataMiner\Logging\SLSwarming.txt", true),
+        ("Native", "SLErrors", @"\\{agent}\c$\Skyline DataMiner\Logging\SLErrors.txt", true),
+        ("Native", "SLWatchdog2", @"\\{agent}\c$\Skyline DataMiner\Logging\SLWatchdog2.txt", false),
+        ("Native", "SLDataMiner", @"\\{agent}\c$\Skyline DataMiner\Logging\SLDataMiner.txt", true),
+        ("Native", "SLDMS", @"\\{agent}\c$\Skyline DataMiner\Logging\SLDMS.txt", true),
+        ("Native", "SLElement", @"\\{agent}\c$\Skyline DataMiner\Logging\SLElement.txt", true),
+        ("Native", "SLSwarming", @"\\{agent}\c$\Skyline DataMiner\Logging\SLSwarming.txt", true),
 
-        ("Managed", "SLNet", @"\\{agent}\Skyline DataMiner\Logging\SLNet.txt", false),
-        ("Managed", "SLDBConnection", @"\\{agent}\Skyline DataMiner\Logging\SLDBConnection.txt", false),
-        ("Managed", "SLCloudStorage", @"\\{agent}\Skyline DataMiner\Logging\SLCloudStorage.txt", false),
+        ("Managed", "SLNet", @"\\{agent}\c$\Skyline DataMiner\Logging\SLNet.txt", false),
+        ("Managed", "SLDBConnection", @"\\{agent}\c$\Skyline DataMiner\Logging\SLDBConnection.txt", false),
+        ("Managed", "SLCloudStorage", @"\\{agent}\c$\Skyline DataMiner\Logging\SLCloudStorage.txt", false),
 
         ("DxMs", "Orchestrator", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner Orchestrator\Logs\SLOrchestrator.txt", false),
         ("DxMs", "StorageModule", @"\\{agent}\c$\ProgramData\Skyline Communications\DataMiner StorageModule\Logs\DataMiner StorageModule.txt", false),
